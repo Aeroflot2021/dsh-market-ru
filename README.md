@@ -90,6 +90,19 @@ dsh-market-ru
 
 Подробности — в [docs/DETAIL.md](docs/DETAIL.md).
 
+## ⭐ Помогите проекту
+
+Плагин бесплатный и без телеметрии. Если он вам пригодился:
+
+- **Поставьте звезду** — [github.com/Aeroflot2021/dsh-market-ru](https://github.com/Aeroflot2021/dsh-market-ru/stargazers)
+  (одна звезда заметно повышает шансы, что плагин увидят другие русскоязычные пользователи);
+- Поделитесь ссылкой в своём чате или канале:
+  [Telegram](https://t.me/share/url?url=https%3A%2F%2Fgithub.com%2FAeroflot2021%2Fdsh-market-ru&text=%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9%20Plugin%20Market%20%D0%B4%D0%BB%D1%8F%20DeepSeek%20Harness)
+  · [VK](https://vk.com/share.php?url=https%3A%2F%2Fgithub.com%2FAeroflot2021%2Fdsh-market-ru)
+  · [X](https://twitter.com/intent/tweet?url=https%3A%2F%2Fgithub.com%2FAeroflot2021%2Fdsh-market-ru&text=%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9%20Plugin%20Market%20%D0%B4%D0%BB%D1%8F%20DeepSeek%20Harness);
+- Расскажите о найденном непереведённом месте в [Issues](https://github.com/Aeroflot2021/dsh-market-ru/issues) —
+  так словарь становится лучше.
+
 ## ❓ FAQ
 
 <details>
