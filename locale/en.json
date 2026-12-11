@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Russian plugin market",
-    "description": "Translates every Plugin Market plugin description into Russian.",
+    "description": "Russian localization for the entire Plugin Market: catalog descriptions, categories, installed plugins and the UI language.",
     "detail": "docs/DETAIL.md"
   }
 }
