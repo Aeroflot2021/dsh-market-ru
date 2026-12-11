@@ -1,7 +1,7 @@
 {
   "name": "dsh-market-ru",
   "version": "1.0.0",
-  "description": "Russian localization for the DSH Plugin Market: translates plugin descriptions and the whole marketplace UI.",
+  "description": "Russian localization for the descriptions and categories of the DSH Plugin Market.",
   "type": "module",
   "license": "MIT",
   "author": {
