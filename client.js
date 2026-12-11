@@ -153,10 +153,17 @@ window.__ModuleLoader__.load({
             if (!languages || !/^ru([-_]|$)/i.test(languages)) return
             if (window.localStorage.getItem(AUTO_LOCALE_KEY)) return
             const locale = ctx.locale
-            if (!locale || typeof locale.getLocale !== 'function' || typeof locale.setLocale !== 'function') return
-            const snapshot = locale.getLocale()
+            if (!locale || typeof locale.setLocale !== 'function') return
+            const snapshot =
+              typeof locale.getSnapshot === 'function'
+                ? locale.getSnapshot()
+                : typeof locale.getLocale === 'function'
+                  ? locale.getLocale()
+                  : null
             window.localStorage.setItem(AUTO_LOCALE_KEY, 'checked')
-            if (snapshot && snapshot.active !== 'ru') locale.setLocale('ru')
+            // Only upgrade the default English UI: a deliberate zh/en choice stays.
+            const active = snapshot && snapshot.active ? String(snapshot.active) : 'en'
+            if (active === 'en') locale.setLocale('ru')
           } catch {
             /* locale API shape changed - skip auto-switch */
           }
