@@ -2,59 +2,139 @@
 
 <p align="center"><img src="assets/icon-180.png" width="128" height="128" alt="dsh-market-ru"></p>
 
-# dsh-market-ru
+<p align="center">
+  <a href="https://github.com/Aeroflot2021/dsh-market-ru/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Aeroflot2021/dsh-market-ru?style=flat-square&color=8b5cf6"></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/Aeroflot2021/dsh-market-ru?style=flat-square&color=22c55e"></a>
+  <a href="https://github.com/Aeroflot2021/dsh-market-ru/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/Aeroflot2021/dsh-market-ru?style=flat-square&color=f59e0b"></a>
+  <a href="https://github.com/Aeroflot2021/dsh-market-ru/issues"><img alt="issues" src="https://img.shields.io/github/issues/Aeroflot2021/dsh-market-ru?style=flat-square&color=ef4444"></a>
+  <img alt="dsh" src="https://img.shields.io/badge/DeepSeek%20Harness-plugin-2563eb?style=flat-square">
+  <img alt="market" src="https://img.shields.io/badge/dshmarket-%E2%89%A5%201.87-0891b2?style=flat-square">
+  <img alt="dictionary" src="https://img.shields.io/badge/%D1%81%D0%BB%D0%BE%D0%B2%D0%B0%D1%80%D1%8C-15%C2%A0402%20%D1%84%D1%80%D0%B0%D0%B7-8b5cf6?style=flat-square">
+</p>
 
-**Русская локализация для Plugin Market в [DeepSeek Harness](https://dsh.dev).**
-Переводит описания и категории плагинов встроенного магазина на русский язык.
+# 🇷🇺 dsh-market-ru
 
-> Russian localization for the descriptions and categories of the DSH Plugin Market.
-> Descriptions and categories are translated from a 15 400+ phrase dictionary; unknown cards are translated online and cached.
+**Русский Plugin Market для [DeepSeek Harness](https://dsh.dev).**
 
-## Что переводится
+Встроенный магазин плагинов DSH — английский. Этот плагин переводит его целиком:
+карточки каталога, категории, «красные линии» возможностей, список установленных
+плагинов и даже язык интерфейса — на русский.
 
-| Область | Как |
+> Russian localization for the DeepSeek Harness Plugin Market.
+> 15 402 catalog descriptions ship pre-translated; anything new is translated online
+> and cached per profile. No API keys, no changes to the market bundle itself.
+
+## ✨ Что переводится
+
+| Область | Как это выглядит |
 |---|---|
-| Описания плагинов в каталоге | словарь 15 400+ фраз, подмена `description.en` на сервере |
-| Категории и «красные линии» | словарь |
-| Новые/незнакомые описания | онлайн-перевод + кэш в профиле |
+| 🗂 **Каталог** | описания 15 402+ плагинов по-русски |
+| 🏷 **Категории** | «Разработка», «Интерфейсы», «Инструменты» вместо Development / UI / Tools |
+| 🚧 **«Красные линии»** | пояснения, что плагин *не* делает — по-русски |
+| 📦 **Установленные** | список установленных плагинов без английских описаний |
+| 🈶 **Язык интерфейса** | авто-переключение DSH на русскую локаль у русскоязычных браузеров |
+| 🔎 **Поиск** | ищет по русским описаниям, потому что они и есть текст карточек |
 
-## Установка
+## 🚀 Установка
 
-**Через Plugin Market:** нажмите «Установить из...» и вставьте
+### Через Plugin Market (рекомендуется)
+
+Откройте Plugin Market → **«Установить из…»** → вставьте:
 
 ```
 github:Aeroflot2021/dsh-market-ru
 ```
 
-**Через API DSH:**
+### Через API DSH
 
 ```js
 plugin_manager({ action: "install_bundle", target: "github:Aeroflot2021/dsh-market-ru" })
 ```
 
-После установки **перезапустите DeepSeek Harness целиком** (не просто обновите страницу):
-плагин подхватывается при старте приложения.
+### Из исходников
 
-## Требования
+```bash
+git clone https://github.com/Aeroflot2021/dsh-market-ru.git
+# затем в DSH: plugin_manager({ action: "install_bundle", target: "<путь к папке>" })
+```
 
-- DeepSeek Harness с установленным **Plugin Market** (`dshmarket`).
-- Сетевой доступ к `clients5.google.com` — только для перевода новых описаний;
-  без него работает встроенный словарь.
+> ⚠️ После установки **полностью перезапустите DeepSeek Harness** — хост- и клиентские
+> модули плагина загружаются только при старте приложения. Обновления рынка плагин
+> переживает: перехват идёт на уровне HTTP-ответа, файлы бандла не меняются.
 
-## Как устроено
+## 📸 Скриншоты
 
-- `index.js` — хост-часть: словарь `data/dictionary.json.gz`, маршруты `/market-ru/cache`
-  и `/market-ru/translate`, кэш `<профиль>/market-ru-cache.json`.
-- `client.js` — клиентская часть: доперевод карточек на лету.
-- `cordis.patch.yml` — подключение плагина к профилю.
+<p align="center">
+  <img src="assets/square-1080.png" alt="Каталог Plugin Market на русском" width="420">
+</p>
+
+## 🧩 Как это устроено
+
+```
+dsh-market-ru
+├── index.js              # хост: словарь + /market-ru/cache + /market-ru/translate
+├── client.js             # клиент: патч /dsh-market/registry и /dsh-market/installed
+├── data/dictionary.json.gz # 15 402 предпереведённых описаний
+├── locale/               # метаданные плагина (ru/en)
+├── docs/DETAIL.md        # технические подробности
+└── scripts/validate.mjs  # самопроверка (используется в CI)
+```
+
+1. **Словарь.** В релиз входит предпереведённый словарь на 15 402 фраз.
+2. **Подстановка.** Клиент перехватывает ответы рынка и меняет `description.en` на русский.
+   Рынок рисует описание как `description[lang] || description.en`, поэтому работает
+   при любом языке интерфейса, кроме китайского (там остаётся китайский текст автора).
+3. **Онлайн-доперевод.** Чего нет в словаре — переводится без ключа
+   (`clients5.google.com`) и кэшируется в профиле. Новые плагины становятся русскими
+   при следующем открытии магазина.
 
 Подробности — в [docs/DETAIL.md](docs/DETAIL.md).
 
-## Ограничения
+## ❓ FAQ
 
-- Имена плагинов и авторов — идентификаторы, не переводятся.
-- README-вкладка остаётся на языке автора плагина.
+<details>
+<summary>Плагин не работает после установки</summary>
 
-## Лицензия
+Полностью закройте и запустите DeepSeek Harness заново (не просто обновите страницу).
+Клиентская часть плагина подхватывается при старте приложения.
+</details>
 
-MIT © Aeroflot
+<details>
+<summary>Есть ли перевод без интернета?</summary>
+
+Да. Встроенный словарь покрывает весь каталог на момент релиза; онлайн-перевод нужен
+только для плагинов, появившихся позже.
+</details>
+
+<details>
+<summary>Почему имена плагинов и README остаются английскими?</summary>
+
+Имена — технические идентификаторы установки, их нельзя переводить. README-вкладка
+показывает markdown из репозитория автора плагина.
+</details>
+
+<details>
+<summary>Можно вернуть английский интерфейс?</summary>
+
+Да: Настройки → Язык → English. Автопереключение больше не сработает — ваш выбор
+запоминается в `localStorage`.
+</details>
+
+## 🗺 Планы
+
+- [x] Словарь каталога и категорий
+- [x] Перевод списка установленных плагинов
+- [x] Авто-переключение языка интерфейса
+- [x] Онлайн-доперевод новых описаний
+- [ ] Перевод вкладки README (markdown) популярных плагинов
+- [ ] Словарь терминов DSH для единообразных формулировок
+- [ ] Офлайн-пакет `ru` для остальных частей интерфейса
+
+## 🤝 Участие
+
+Issues и pull request'ы приветствуются: см. [CONTRIBUTING.md](CONTRIBUTING.md).
+Нашли уязвимость — [SECURITY.md](SECURITY.md).
+
+## 📄 Лицензия
+
+MIT © Aeroflot. См. [LICENSE](LICENSE).
