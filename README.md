@@ -1,6 +1,6 @@
-![Plugin Market по-русски](https://github.com/Aeroflot2021/dsh-market-ru/releases/download/v1.0.0/dsh-market-ru-banner.png)
-
-<p align="center"><img src="assets/icon-180.png" width="128" height="128" alt="dsh-market-ru"></p>
+<p align="center">
+  <img src="assets/banner.png" alt="dsh-market-ru — русский Plugin Market для DeepSeek Harness" width="900">
+</p>
 
 <p align="center">
   <a href="https://github.com/Aeroflot2021/dsh-market-ru/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Aeroflot2021/dsh-market-ru?style=flat-square&color=8b5cf6"></a>
