@@ -1,0 +1,4 @@
+- insert:
+    - id: market-ru
+      name: 'dsh-market-ru'
+      config: {}
