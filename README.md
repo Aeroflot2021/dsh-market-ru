@@ -1,3 +1,5 @@
+![Plugin Market по-русски](https://github.com/Aeroflot2021/dsh-market-ru/releases/download/v1.0.0/dsh-market-ru-banner.png)
+
 <p align="center"><img src="assets/icon-180.png" width="128" height="128" alt="dsh-market-ru"></p>
 
 # dsh-market-ru
