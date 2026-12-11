@@ -1,7 +1,7 @@
 {
   "name": "dsh-market-ru",
-  "version": "1.0.0",
-  "description": "Russian localization for the descriptions and categories of the DSH Plugin Market.",
+  "version": "1.1.0",
+  "description": "Russian localization for the DeepSeek Harness Plugin Market: catalog cards, categories, installed plugins and the UI language.",
   "type": "module",
   "license": "MIT",
   "author": {
@@ -22,8 +22,11 @@
     "dsh-bundle",
     "plugin-market",
     "russian",
+    "russian-localization",
     "localization",
-    "market"
+    "translation",
+    "market",
+    "ru"
   ],
   "exports": {
     ".": "./index.js",

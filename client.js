@@ -6,9 +6,15 @@
  * `description.en` for its Russian translation localizes the whole market for
  * every non-Chinese locale without touching the market's own bundle.
  *
- * The browser intercepts the market's registry response, substitutes texts it
- * already knows from the host dictionary, and asks the host to translate the
- * rest in the background (results land on the next market open).
+ * The browser intercepts the market's responses, substitutes texts it already
+ * knows from the host dictionary, and asks the host to translate the rest in
+ * the background (results land on the next market open).
+ *
+ * Covered responses:
+ *   /dsh-market/registry    - catalog cards, categories and capability red lines
+ *   /dsh-market/installed   - descriptions of installed plugins
+ *
+ * Also switches the UI language to Russian once for Russian browsers.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-market-ru',
@@ -16,6 +22,7 @@ window.__ModuleLoader__.load({
     const CACHE_URL = '/market-ru/cache'
     const TRANSLATE_URL = '/market-ru/translate'
     const BATCH_SIZE = 20
+    const AUTO_LOCALE_KEY = 'dsh-market-ru:auto-locale-v1'
 
     return {
       inject: [],
@@ -78,18 +85,27 @@ window.__ModuleLoader__.load({
           pending.add(text)
         }
 
+        const localize = (source) => {
+          if (typeof source !== 'string' || !source.trim()) return null
+          const translated = cache.get(source)
+          if (translated) return translated
+          if (cacheLoaded) queue(source)
+          return null
+        }
+
         const translateEntry = (entry) => {
           const description = entry && entry.description
           if (!description || typeof description !== 'object') return
-          const source = description.en
-          if (typeof source !== 'string' || !source.trim()) return
-          const translated = cache.get(source)
-          if (translated) {
-            description.en = translated
-            return
-          }
-          if (cacheLoaded) {
-            queue(source)
+          const translated = localize(description.en)
+          if (translated) description.en = translated
+        }
+
+        const translateCategories = (categories) => {
+          if (!categories || typeof categories !== 'object') return
+          for (const label of Object.values(categories)) {
+            if (!label || typeof label !== 'object' || typeof label.en !== 'string') continue
+            const translated = localize(label.en)
+            if (translated) label.en = translated
           }
         }
 
@@ -99,24 +115,50 @@ window.__ModuleLoader__.load({
           if (Array.isArray(registry.plugins)) {
             for (const plugin of registry.plugins) translateEntry(plugin)
           }
-          const categories = registry.categories
-          if (categories && typeof categories === 'object') {
-            for (const label of Object.values(categories)) {
-              if (label && typeof label === 'object' && typeof label.en === 'string') {
-                const translated = cache.get(label.en)
-                if (translated) label.en = translated
-                else if (cacheLoaded) queue(label.en)
-              }
+          translateCategories(registry.categories)
+          return payload
+        }
+
+        const translateInstalled = (payload) => {
+          if (!payload || typeof payload !== 'object') return payload
+          const descriptions = payload.descriptions
+          if (descriptions && typeof descriptions === 'object') {
+            for (const [name, source] of Object.entries(descriptions)) {
+              const translated = localize(source)
+              if (translated) descriptions[name] = translated
+            }
+          }
+          const bundles = payload.bundles
+          if (bundles && typeof bundles === 'object' && !Array.isArray(bundles)) {
+            for (const value of Object.values(bundles)) {
+              if (value && typeof value === 'object') translateEntry(value)
             }
           }
           return payload
         }
 
-        const isRegistry = (url) => {
+        const routeOf = (url) => {
           try {
-            return new URL(url, location.href).pathname === '/dsh-market/registry'
+            return new URL(url, location.href).pathname
           } catch {
-            return false
+            return ''
+          }
+        }
+
+        const switchLocaleOnce = () => {
+          try {
+            const languages = navigator.languages && navigator.languages.length
+              ? navigator.languages[0]
+              : navigator.language
+            if (!languages || !/^ru([-_]|$)/i.test(languages)) return
+            if (window.localStorage.getItem(AUTO_LOCALE_KEY)) return
+            const locale = ctx.locale
+            if (!locale || typeof locale.getLocale !== 'function' || typeof locale.setLocale !== 'function') return
+            const snapshot = locale.getLocale()
+            window.localStorage.setItem(AUTO_LOCALE_KEY, 'checked')
+            if (snapshot && snapshot.active !== 'ru') locale.setLocale('ru')
+          } catch {
+            /* locale API shape changed - skip auto-switch */
           }
         }
 
@@ -126,14 +168,18 @@ window.__ModuleLoader__.load({
           const patchedFetch = async (input, init) => {
             const rawUrl =
               typeof input === 'string' ? input : input && input.url ? input.url : String(input)
-            if (!isRegistry(rawUrl)) return nativeFetch(input, init)
+            const path = routeOf(rawUrl)
+            const isRegistry = path === '/dsh-market/registry'
+            const isInstalled = path === '/dsh-market/installed'
+            if (!isRegistry && !isInstalled) return nativeFetch(input, init)
 
             const response = await nativeFetch(input, init)
             if (!response || !response.ok) return response
             try {
               await loadCache
               const payload = await response.clone().json()
-              translateRegistry(payload)
+              if (isRegistry) translateRegistry(payload)
+              else translateInstalled(payload)
               const body = JSON.stringify(payload)
               const headers = new Headers(response.headers)
               headers.set('content-type', 'application/json; charset=utf-8')
@@ -154,6 +200,8 @@ window.__ModuleLoader__.load({
             window.__marketRuPatched = false
           }
         })
+
+        switchLocaleOnce()
       },
     }
   },
