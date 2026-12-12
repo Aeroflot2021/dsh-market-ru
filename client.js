@@ -8,7 +8,8 @@
  */
 window.__ModuleLoader__.load({
   id: 'dsh-market-ru',
-  factory() {
+  factory(require) {
+    const nodeRequire = typeof require === 'function' ? require : null
     const API = {
       cache: '/market-ru/cache',
       settings: '/market-ru/settings',
@@ -839,7 +840,7 @@ window.__ModuleLoader__.load({
       return items
     }
 
-    const viewSettings = (initialTab = 'translate') => {
+    const viewSettings = (initialTab = 'translate', options = {}) => {
       let tab = initialTab
       const content = el('div', { class: 'mr-content' })
       const tabList = el('div', { class: 'mr-tabs', role: 'tablist', 'aria-label': 'Разделы настроек' })
@@ -874,7 +875,7 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const shell = el('div', { class: 'mr-shell', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Русификация и поиск Plugin Market' },
+      const shell = el('div', { class: options.inline ? 'mr-shell mr-shell--inline' : 'mr-shell', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Русификация и поиск Plugin Market' },
         el('div', { class: 'mr-head' },
           el('div', { class: 'mr-logo' }, svgIcon(20)),
           el('div', { class: 'mr-head-titles' },
@@ -885,11 +886,18 @@ window.__ModuleLoader__.load({
         el('div', { class: 'mr-body' }, tabList, content),
         footer)
 
-      const backdrop = el('div', { class: 'mr-backdrop', role: 'presentation' }, shell)
-      backdrop.addEventListener('mousedown', (event) => {
-        if (event.target === backdrop) closeOverlay()
-      })
-      showOverlay(backdrop)
+      if (options.inline && options.host) {
+        // Встроенный режим: панель живёт внутри раздела «Настройки», без затемнения и без кнопок «Закрыть».
+        shell.querySelector('.mr-iconbtn')?.remove()
+        shell.querySelector('.mr-foot')?.remove()
+        options.host.replaceChildren(el('div', { class: 'mr-scope' }, shell))
+      } else {
+        const backdrop = el('div', { class: 'mr-backdrop', role: 'presentation' }, shell)
+        backdrop.addEventListener('mousedown', (event) => {
+          if (event.target === backdrop) closeOverlay()
+        })
+        showOverlay(backdrop)
+      }
       viewSettings.setStatus = (text, kind) => {
         status.textContent = text ?? ''
         status.className = `mr-status${kind ? ` mr-status--${kind}` : ''}`
@@ -1652,6 +1660,71 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // Стили для встроенной панели внутри раздела «Настройки».
+    const INLINE_CSS = `
+      .mr-shell--inline{width:100%;max-width:100%;height:auto;max-height:none;border-radius:16px;box-shadow:none;border:1px solid #E4DCCB}
+      .mr-shell--inline .mr-body{align-items:flex-start}
+      .mr-shell--inline .mr-content{padding-bottom:12px}
+      .mr-shell--inline .mr-tabs{position:sticky;top:0;z-index:2;background:#FBF8F2}
+    `
+
+    // Регистрация панели в системном разделе «Настройки»: плагин перестаёт
+    // рисовать собственную строку в сайдбаре, а живёт штатной вкладкой.
+    const slotDisposers = []
+    const bindSettingsSlot = () => {
+      const ctx = ctxRef.ctx
+      if (!ctx || typeof ctx.get !== 'function') return false
+      const slots = ctx.get('slots')
+      if (!slots || typeof slots.inject !== 'function' || typeof slots.register !== 'function') return false
+      let React = null
+      try { React = nodeRequire ? nodeRequire('react') : null } catch { React = null }
+      if (!React || typeof React.createElement !== 'function' || typeof React.useState !== 'function') {
+        console.warn('[market-ru] React недоступен — вкладка настроек не зарегистрирована')
+        return false
+      }
+      const SettingsSection = () => {
+        const holder = React.useRef(null)
+        React.useEffect(() => {
+          const root = holder.current
+          if (!root) return undefined
+          let shadow = root.shadowRoot
+          try { shadow = shadow ?? root.attachShadow({ mode: 'open' }) } catch { shadow = null }
+          if (!shadow) return undefined
+          shadow.replaceChildren()
+          const style = document.createElement('style')
+          style.textContent = CSS + INLINE_CSS
+          const mount = document.createElement('div')
+          mount.style.cssText = 'width:100%;color:#3D3929'
+          shadow.append(style, mount)
+          try {
+            viewSettings('translate', { inline: true, host: mount })
+          } catch (error) {
+            console.error('[market-ru] не удалось построить панель настроек', error)
+          }
+          return () => { shadow.replaceChildren() }
+        }, [])
+        return React.createElement('div', { ref: holder, style: { width: '100%', opacity: 1 } })
+      }
+      const options = { name: 'settings.plugins.tab', id: 'market-ru', order: 60, label: 'Русификация' }
+      try {
+        const dispose = slots.inject('settings.plugins.tab', () => slots.register(options, SettingsSection))
+        if (typeof dispose === 'function') slotDisposers.push(dispose)
+        console.info('[market-ru] вкладка настроек зарегистрирована')
+        return true
+      } catch (error) {
+        console.warn('[market-ru] слот settings.plugins.tab недоступен:', error?.message ?? error)
+      }
+      try {
+        const dispose = slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'market-ru', order: 60 }, SettingsSection))
+        if (typeof dispose === 'function') slotDisposers.push(dispose)
+        console.info('[market-ru] секция настроек зарегистрирована')
+        return true
+      } catch (error) {
+        console.warn('[market-ru] слот settings.section недоступен:', error?.message ?? error)
+        return false
+      }
+    }
+
     const installStyle = () => {
       if (document.querySelector('style[data-market-ru-css]')) return
       const style = document.createElement('style')
@@ -1681,6 +1754,7 @@ window.__ModuleLoader__.load({
       document.querySelector('[data-market-ru]')?.remove()
       document.querySelector('[data-market-ru-settings]')?.remove()
       clearStaleFallback()
+      for (const dispose of slotDisposers.splice(0)) { try { dispose() } catch {} }
       closeOverlay()
       document.querySelectorAll('.mr-panel, .mr-toast').forEach((node) => node.remove())
       document.querySelector('style[data-market-ru-css]')?.remove()
@@ -1703,35 +1777,7 @@ window.__ModuleLoader__.load({
       applyAutoLocale(false)
       pump()
 
-      const tick = () => {
-        if (disposed) return
-        const mounted = mountEntry()
-        if (mounted) {
-          mountSettingsEntry()
-          clearStaleFallback()
-        } else {
-          // Строку в сайдбаре найти не удалось — гарантируем доступ к настройкам
-          // видимой кнопкой, иначе плагин выглядит «не установленным».
-          ensureFab()
-        }
-        // не чаще раза в секунду при отсутствии кнопки
-      }
-      mountEntry()
-      mountSettingsEntry()
-      clearStaleFallback()
-      // Сразу показываем страховочную кнопку, не дожидаясь поиска сайдбара:
-      // так плагин гарантированно виден, даже если разметка незнакомая.
-      ensureFab()
-      setTimeout(() => {
-        if (!document.querySelector('[data-market-ru]')) ensureFab()
-      }, 1200)
-      observer = new MutationObserver(() => {
-        if (disposed) return
-        if (!document.querySelector('[data-market-ru]')) mountEntry()
-        else if (!document.querySelector('[data-market-ru-settings]')) mountSettingsEntry()
-      })
-      observer.observe(document.body ?? document.documentElement, { childList: true, subtree: true })
-      retryTimer = setInterval(tick, 1500)
+      bindSettingsSlot()
     }
 
     return {
