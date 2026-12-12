@@ -56,7 +56,8 @@
   снимает маски и по желанию полирует текст (ёлочки, длинное тире, «ё», заглавная).
 - `lib/settings.mjs` — значения по умолчанию, подписи, сохранение/чтение настроек.
 - `index.js` (хост) — маршруты `GET /market-ru/cache`, `GET|POST /market-ru/settings`,
-  `GET /market-ru/stats`, `POST /market-ru/translate`; кэш `<профиль>/market-ru-cache.json`.
+  `GET /market-ru/stats`, `GET /market-ru/health`, `POST /market-ru/translate`; кэш
+  `<профиль>/market-ru-cache.json`.
 - `client.js` (клиент) — патчи `window.fetch` для `/dsh-market/registry` и
   `/dsh-market/installed`, очередь доперевода, окно настроек, авто-переключение локали.
 - `cordis.patch.yml` — бандл-патч, подключающий плагин к профилю.

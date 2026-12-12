@@ -10,13 +10,14 @@
  *   GET  /market-ru/settings   -> { settings, labels, hints, defaults, file }
  *   POST /market-ru/settings   -> patch -> saved settings
  *   GET  /market-ru/stats      -> counters for the settings dialog
+ *   GET  /market-ru/health     -> version and diagnostics for a quick check
  *   POST /market-ru/translate  -> { texts: [en, ...] } -> { items: [{src, dst}] }
  *
  * The shipped data.json holds the pre-translated catalog; anything the user
  * browses afterwards is translated on demand and persisted per profile.
  */
 import { readFile, writeFile, stat } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -27,6 +28,13 @@ const here = dirname(fileURLToPath(import.meta.url))
 const BUNDLED_DATA = join(here, 'data', 'dictionary.json')
 const BUNDLED_GZ = join(here, 'data', 'dictionary.json.gz')
 const CACHE_FILE = join(profileDir(), 'market-ru-cache.json')
+const VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).version ?? '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+})()
 
 let bundled = null
 let bundledStamp = 0
@@ -128,7 +136,8 @@ export function apply(ctx) {
       }
       try {
         const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
-        sendJson(response, 200, { descriptions: { ...base, ...mine.descriptions }, ...settingsPayload(settings) }, request)
+        // Кураторский словарь важнее машинного перевода, накопленного на лету.
+        sendJson(response, 200, { descriptions: { ...mine.descriptions, ...base }, ...settingsPayload(settings) }, request)
       } catch (error) {
         sendJson(response, 500, { error: String(error?.message ?? error) }, request)
       }
@@ -186,6 +195,36 @@ export function apply(ctx) {
 
   ctx.effect(() => statsRoute)
 
+  const healthRoute = ctx.webServer.register({
+    kind: 'exact',
+    path: '/market-ru/health',
+    handler: async (request, response) => {
+      try {
+        const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
+        sendJson(
+          response,
+          200,
+          {
+            ok: true,
+            version: VERSION,
+            bundled: Object.keys(base).length,
+            learned: Object.keys(mine.descriptions).length,
+            engine: settings.engine,
+            engineReady: settings.engine === 'llm' ? llmConfigured() : true,
+            autoTranslate: settings.autoTranslate,
+            polish: settings.polish,
+            settingsFile: SETTINGS_FILE,
+          },
+          request,
+        )
+      } catch (error) {
+        sendJson(response, 500, { ok: false, error: String(error?.message ?? error) }, request)
+      }
+    },
+  })
+
+  ctx.effect(() => healthRoute)
+
   const translateRoute = ctx.webServer.register({
     kind: 'exact',
     path: '/market-ru/translate',
@@ -197,7 +236,10 @@ export function apply(ctx) {
       try {
         const payload = JSON.parse(await readBody(request))
         const texts = Array.isArray(payload?.texts)
-          ? payload.texts.filter((text) => typeof text === 'string' && text.trim()).slice(0, 40)
+          ? payload.texts
+              .filter((text) => typeof text === 'string' && text.trim())
+              .map((text) => (text.length > 4000 ? text.slice(0, 4000) : text))
+              .slice(0, 40)
           : []
         const settings = await loadSettings()
         const [base, mine] = await Promise.all([loadBundled(), loadOwn()])

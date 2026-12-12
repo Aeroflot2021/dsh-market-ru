@@ -10,9 +10,9 @@
  * knows from the host dictionary, and asks the host to translate the rest in
  * the background (results land on the next market open).
  *
- * What exactly gets translated is chosen in the little «RU» button in the
- * bottom-left corner: descriptions, categories, capability lines, UI strings,
- * plugin names, plus the translation engine (Google or a custom LLM).
+ * What exactly gets translated is chosen in the «Русификация» row in the left
+ * sidebar (right under «Плагины»): descriptions, categories, capability lines,
+ * UI strings, plugin names, plus the translation engine (Google or a custom LLM).
  *
  * Covered responses:
  *   /dsh-market/registry    - catalog cards, categories and capability red lines
@@ -304,10 +304,13 @@ window.__ModuleLoader__.load({
         const buildRow = (templateButton) => {
           const entry = templateButton.closest('div') || templateButton
           const clone = entry.cloneNode(true)
-          const reference = [...templateButton.closest('nav').querySelectorAll('button[aria-label]')]
-            .filter((button) => button !== templateButton)
-            .map((button) => button.closest('div'))
-            .find((node) => node && node !== entry)
+          const nav = templateButton.closest('nav')
+          const reference = nav
+            ? [...nav.querySelectorAll('button[aria-label]')]
+                .filter((button) => button !== templateButton)
+                .map((button) => button.closest('div'))
+                .find((node) => node && node !== entry)
+            : null
           if (reference) {
             for (const name of [...clone.classList]) {
               if (!reference.classList.contains(name)) clone.classList.remove(name)
@@ -355,7 +358,10 @@ window.__ModuleLoader__.load({
           const observer = new MutationObserver(() => {
             if (nav.querySelector(ROW_SELECTOR)) return
             const found = findRow()
-            if (found && found.nav === nav) found.entry.after(buildRow(found.plugin))
+            if (found && found.nav === nav) {
+              found.entry.after(buildRow(found.plugin))
+              dropFallback()
+            }
           })
           observer.observe(nav, { childList: true })
         }
@@ -384,7 +390,7 @@ window.__ModuleLoader__.load({
           ensureStyles()
           const found = findRow()
           if (found) {
-            if (!found.nav.querySelector(ROW_SELECTOR)) found.plugin.after(buildRow(found.plugin))
+            if (!found.nav.querySelector(ROW_SELECTOR)) found.entry.after(buildRow(found.plugin))
             watchNav(found.nav)
             dropFallback()
             return
@@ -445,6 +451,8 @@ window.__ModuleLoader__.load({
         }
 
         const openSettings = async () => {
+          if (typeof document === 'undefined') return
+          if (document.querySelector('.mr-modal-backdrop')) return
           ensureStyles()
           let data = null
           let stats = null
@@ -507,7 +515,17 @@ window.__ModuleLoader__.load({
           backdrop.append(modal)
           document.body.append(backdrop)
 
-          const close = () => backdrop.remove()
+          const close = () => {
+            document.removeEventListener('keydown', onKey, true)
+            backdrop.remove()
+          }
+          const onKey = (event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              close()
+            }
+          }
+          document.addEventListener('keydown', onKey, true)
           cancel.addEventListener('click', close)
           backdrop.addEventListener('click', (event) => {
             if (event.target === backdrop) close()
