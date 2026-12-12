@@ -85,6 +85,27 @@ window.__ModuleLoader__.load({
       return wrap.firstElementChild ?? wrap
     }
 
+    // Шестерёнка для отдельной строки «Настройки» в боковой панели.
+    const gearIcon = (size = 18) => {
+      const ns = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(ns, 'svg')
+      svg.setAttribute('viewBox', '0 0 24 24')
+      svg.setAttribute('width', String(size))
+      svg.setAttribute('height', String(size))
+      svg.setAttribute('fill', 'none')
+      svg.setAttribute('stroke', 'currentColor')
+      svg.setAttribute('stroke-width', '1.8')
+      svg.setAttribute('stroke-linecap', 'round')
+      svg.setAttribute('stroke-linejoin', 'round')
+      svg.setAttribute('aria-hidden', 'true')
+      const path = document.createElementNS(ns, 'path')
+      path.setAttribute('d', 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z')
+      const ring = document.createElementNS(ns, 'path')
+      ring.setAttribute('d', 'M19.4 12c0-.5-.06-1-.17-1.47l1.7-1.32-1.9-3.3-2.02.81c-.72-.68-1.6-1.2-2.56-1.5L14.1 3h-4.2l-.35 2.22c-.96.3-1.84.82-2.56 1.5L4.97 5.9 3.07 9.2l1.7 1.32a6.4 6.4 0 0 0 0 2.94l-1.7 1.32 1.9 3.3 2.02-.81c.72.68 1.6 1.2 2.56 1.5l.35 2.22h4.2l.35-2.22c.96-.3 1.84-.82 2.56-1.5l2.02.81 1.9-3.3-1.7-1.32c.11-.47.17-.97.17-1.47Z')
+      svg.append(path, ring)
+      return svg
+    }
+
     const fmtNumber = (value) => {
       const number = Number(value)
       if (!Number.isFinite(number)) return '—'
@@ -708,31 +729,79 @@ window.__ModuleLoader__.load({
       state.view = null
     }
 
-    const showOverlay = (node) => {
-      closeOverlay()
-      const previousFocus = document.activeElement
-      // Модалка живёт в собственном Shadow DOM: глобальные стили приложения
-      // (тёмная тема, фиолетовые акценты, сбросы кнопок и полей) до неё не
-      // достают, поэтому кремовая палитра Claude рендерится такой, какой
-      // задумана, а не «белой с фиолетовым».
+    // Модалка живёт в собственном Shadow DOM: глобальные стили приложения
+    // (тёмная тема, фиолетовые акценты, сбросы кнопок и полей) до неё не
+    // достают, поэтому кремовая палитра Claude рендерится такой, какой
+    // задумана, а не «белой с фиолетовым». Но если в конкретном окне Shadow
+    // DOM не отрисовался (Electron/WebView иногда ведут себя странно), тот же
+    // узел монтируется в обычный DOM с нашим же CSS — иначе пользователь
+    // нажимает «Настройки» и не видит ничего.
+    const mountOverlayNode = (node, useShadow) => {
       const host = document.createElement('div')
       host.setAttribute('data-market-ru-overlay', '1')
       host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;'
-      const shadow = host.attachShadow({ mode: 'open' })
-      try {
-        const sheet = new CSSStyleSheet()
-        sheet.replaceSync(CSS)
-        shadow.adoptedStyleSheets = [sheet]
-      } catch {
-        const fallbackStyle = document.createElement('style')
-        fallbackStyle.textContent = CSS
-        shadow.appendChild(fallbackStyle)
-      }
-      // Внутри Shadow DOM :root не матчится, поэтому переменные палитры
-      // объявляет сам .mr-scope (селектор `:root, .mr-scope` в CSS).
       const scope = el('div', { class: `mr-scope${state.settings.animations ? '' : ' mr-noanim'}` }, node)
-      shadow.appendChild(scope)
+      if (useShadow) {
+        const shadow = host.attachShadow({ mode: 'open' })
+        try {
+          const sheet = new CSSStyleSheet()
+          sheet.replaceSync(CSS)
+          shadow.adoptedStyleSheets = [sheet]
+        } catch {
+          const fallbackStyle = document.createElement('style')
+          fallbackStyle.textContent = CSS
+          shadow.appendChild(fallbackStyle)
+        }
+        // Внутри Shadow DOM :root не матчится, поэтому переменные палитры
+        // объявляет сам .mr-scope (селектор `:root, .mr-scope` в CSS).
+        shadow.appendChild(scope)
+      } else {
+        installStyle()
+        host.appendChild(scope)
+      }
       document.body.appendChild(host)
+      return { host, scope }
+    }
+
+    const showOverlay = (node) => {
+      closeOverlay()
+      const previousFocus = document.activeElement
+      let mounted = null
+      try {
+        mounted = mountOverlayNode(node, true)
+      } catch (error) {
+        console.error('[market-ru] shadow overlay failed, using light DOM', error)
+      }
+      // Проверяем, что окно реально отрисовалось, и при нулевом размере
+      // пересобираем его в обычном DOM — настройки должны открываться всегда.
+      if (!mounted || mounted.host.getBoundingClientRect().width < 2) {
+        mounted?.host.remove()
+        mounted = mountOverlayNode(node, false)
+      }
+      const { host, scope } = mounted
+      // Иногда окно отрисовывается, но оказывается под слоем приложения
+      // (портал, top-layer, stacking context). В этом случае поднимаем его
+      // на самый верх и перевешиваем в конец документа.
+      const coversPoint = (element) => {
+        if (!element) return false
+        if (element === host || host.contains(element)) return true
+        try {
+          return element.getRootNode?.()?.host === host
+        } catch {
+          return false
+        }
+      }
+      const ensureOnTop = () => {
+        const rect = host.getBoundingClientRect()
+        if (rect.width < 2) return false
+        const x = rect.left + rect.width / 2
+        const y = rect.top + Math.min(120, rect.height / 2)
+        if (coversPoint(document.elementFromPoint(x, y))) return true
+        host.style.zIndex = '2147483647'
+        if (document.documentElement.lastElementChild !== host) document.documentElement.appendChild(host)
+        return coversPoint(document.elementFromPoint(x, y))
+      }
+      if (!ensureOnTop()) console.error('[market-ru] overlay may be occluded')
       // Начальный фокус внутрь диалога, чтобы Tab не уходил под затемнение.
       const focusable = scope.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
       focusable?.focus?.()
@@ -1425,6 +1494,53 @@ window.__ModuleLoader__.load({
       return parent ?? anchor
     }
 
+    const openSettings = (tab = 'translate') => {
+      try {
+        viewSettings(tab)
+      } catch (error) {
+        console.error('[market-ru] settings', error)
+        toast(`Настройки не открылись: ${error?.message ?? error}`, true)
+      }
+    }
+
+    // Отдельная строка «Настройки» в боковой панели — рядом с «Русификацией»,
+    // как обычный пункт навигации (Новая сессия / Плагины / Plugin Market / …).
+    const mountSettingsEntry = () => {
+      if (document.querySelector('[data-market-ru-settings]')) return true
+      const ruRow = document.querySelector('[data-market-ru]')
+      if (!ruRow?.parentElement) return false
+      const clone = ruRow.cloneNode(true)
+      clone.setAttribute('data-market-ru-settings', '1')
+      clone.removeAttribute('aria-current')
+      const button = (clone.matches('button, a[role="button"]') ? clone : clone.querySelector('button, a[href], a[role="button"]')) ?? clone
+      button.removeAttribute('href')
+      button.setAttribute('role', 'button')
+      button.setAttribute('type', 'button')
+      button.setAttribute('tabindex', '0')
+      button.setAttribute('title', 'Настройки русификации и поиска')
+      button.setAttribute('aria-label', 'Настройки русификации и поиска')
+      const svg = button.querySelector('svg')
+      const icon = gearIcon(18)
+      if (svg) svg.replaceWith(icon)
+      else button.prepend(icon)
+      const titleSpan = button.querySelector('[class*="panelTitle"], [class*="panelLabel"], [class*="panelText"]')
+      const textSpans = [...button.querySelectorAll('span')]
+        .filter((span) => span.textContent.trim().length > 0 && !span.closest('[class*="Glyph"], [class*="Icon"]'))
+      const label = titleSpan ?? textSpans[textSpans.length - 1] ?? null
+      if (label) label.textContent = 'Настройки русификации'
+      const activate = (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        openSettings('translate')
+      }
+      button.addEventListener('click', activate)
+      button.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') activate(event)
+      })
+      ruRow.after(clone)
+      return true
+    }
+
     const mountEntry = () => {
       if (document.querySelector('[data-market-ru]')) return true
       const anchor = marketButton()
@@ -1458,13 +1574,14 @@ window.__ModuleLoader__.load({
       const activate = (event) => {
         event.preventDefault()
         event.stopPropagation()
-        viewSettings('translate')
+        openSettings('translate')
       }
       button.addEventListener('click', activate)
       button.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') activate(event)
       })
       row.after(clone)
+      mountSettingsEntry()
       return true
     }
 
@@ -1503,6 +1620,7 @@ window.__ModuleLoader__.load({
       removeFetch()
       removeFetch = () => {}
       document.querySelector('[data-market-ru]')?.remove()
+      document.querySelector('[data-market-ru-settings]')?.remove()
       clearStaleFallback()
       closeOverlay()
       document.querySelectorAll('.mr-panel, .mr-toast').forEach((node) => node.remove())
@@ -1529,14 +1647,19 @@ window.__ModuleLoader__.load({
       const tick = () => {
         if (disposed) return
         const mounted = mountEntry()
-        if (mounted) clearStaleFallback()
+        if (mounted) {
+          mountSettingsEntry()
+          clearStaleFallback()
+        }
         // не чаще раза в секунду при отсутствии кнопки
       }
       mountEntry()
+      mountSettingsEntry()
       clearStaleFallback()
       observer = new MutationObserver(() => {
         if (disposed) return
         if (!document.querySelector('[data-market-ru]')) mountEntry()
+        else if (!document.querySelector('[data-market-ru-settings]')) mountSettingsEntry()
       })
       observer.observe(document.body ?? document.documentElement, { childList: true, subtree: true })
       retryTimer = setInterval(tick, 1500)
