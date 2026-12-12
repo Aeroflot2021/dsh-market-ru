@@ -1,0 +1,1917 @@
+{
+  "version": 2,
+  "updated": "2026-12-12",
+  "groups": [
+    {
+      "en": [
+        "image",
+        "picture",
+        "photo",
+        "art",
+        "graphics"
+      ],
+      "ru": [
+        "изображение",
+        "картинка",
+        "фото",
+        "графика",
+        "рисунок"
+      ]
+    },
+    {
+      "en": [
+        "image generation",
+        "text to image",
+        "diffusion",
+        "stable diffusion",
+        "ai image generator"
+      ],
+      "ru": [
+        "генерация изображений",
+        "текст в изображение",
+        "нейрокартинка",
+        "сгенерировать картинку"
+      ]
+    },
+    {
+      "en": [
+        "video",
+        "animation",
+        "gif",
+        "movie"
+      ],
+      "ru": [
+        "видео",
+        "анимация",
+        "гифка",
+        "ролик"
+      ]
+    },
+    {
+      "en": [
+        "audio",
+        "sound",
+        "music",
+        "speech"
+      ],
+      "ru": [
+        "аудио",
+        "звук",
+        "музыка",
+        "речь"
+      ]
+    },
+    {
+      "en": [
+        "voice",
+        "voice input",
+        "dictation",
+        "speech to text"
+      ],
+      "ru": [
+        "голос",
+        "голосовой ввод",
+        "диктовка",
+        "распознавание речи"
+      ]
+    },
+    {
+      "en": [
+        "text to speech",
+        "tts",
+        "read aloud"
+      ],
+      "ru": [
+        "синтез речи",
+        "озвучка",
+        "чтение вслух"
+      ]
+    },
+    {
+      "en": [
+        "translation",
+        "translate",
+        "localization"
+      ],
+      "ru": [
+        "перевод",
+        "переводчик",
+        "локализация",
+        "русификация"
+      ]
+    },
+    {
+      "en": [
+        "language",
+        "locale",
+        "russian"
+      ],
+      "ru": [
+        "язык",
+        "локаль",
+        "русский"
+      ]
+    },
+    {
+      "en": [
+        "screenshot",
+        "ocr",
+        "vision"
+      ],
+      "ru": [
+        "скриншот",
+        "распознавание текста",
+        "зрение"
+      ]
+    },
+    {
+      "en": [
+        "memory",
+        "knowledge",
+        "notes",
+        "context"
+      ],
+      "ru": [
+        "память",
+        "знания",
+        "заметки",
+        "контекст"
+      ]
+    },
+    {
+      "en": [
+        "search",
+        "find",
+        "lookup",
+        "index"
+      ],
+      "ru": [
+        "поиск",
+        "найти",
+        "индекс"
+      ]
+    },
+    {
+      "en": [
+        "analytics",
+        "metrics",
+        "statistics",
+        "report",
+        "dashboard"
+      ],
+      "ru": [
+        "аналитика",
+        "метрики",
+        "статистика",
+        "отчёт",
+        "дашборд"
+      ]
+    },
+    {
+      "en": [
+        "security",
+        "safety",
+        "guard",
+        "audit",
+        "scan"
+      ],
+      "ru": [
+        "безопасность",
+        "защита",
+        "аудит",
+        "сканирование"
+      ]
+    },
+    {
+      "en": [
+        "permissions",
+        "sandbox",
+        "access control"
+      ],
+      "ru": [
+        "разрешения",
+        "песочница",
+        "доступ"
+      ]
+    },
+    {
+      "en": [
+        "secrets",
+        "api key",
+        "credentials",
+        "vault"
+      ],
+      "ru": [
+        "секреты",
+        "ключи",
+        "учётные данные",
+        "хранилище"
+      ]
+    },
+    {
+      "en": [
+        "files",
+        "file system",
+        "folder",
+        "path"
+      ],
+      "ru": [
+        "файлы",
+        "файловая система",
+        "папка",
+        "путь"
+      ]
+    },
+    {
+      "en": [
+        "editor",
+        "code editor",
+        "ide"
+      ],
+      "ru": [
+        "редактор",
+        "редактор кода",
+        "среда разработки"
+      ]
+    },
+    {
+      "en": [
+        "refactor",
+        "code review",
+        "lint",
+        "format"
+      ],
+      "ru": [
+        "рефакторинг",
+        "ревью кода",
+        "линтер",
+        "форматирование"
+      ]
+    },
+    {
+      "en": [
+        "testing",
+        "tests",
+        "unit test",
+        "e2e"
+      ],
+      "ru": [
+        "тестирование",
+        "тесты",
+        "юнит-тесты",
+        "проверка"
+      ]
+    },
+    {
+      "en": [
+        "debug",
+        "error",
+        "stack trace"
+      ],
+      "ru": [
+        "отладка",
+        "ошибка",
+        "стек вызовов"
+      ]
+    },
+    {
+      "en": [
+        "git",
+        "github",
+        "commit",
+        "pull request",
+        "diff"
+      ],
+      "ru": [
+        "гит",
+        "коммит",
+        "пул-реквест",
+        "различия"
+      ]
+    },
+    {
+      "en": [
+        "browser",
+        "web",
+        "chrome",
+        "page",
+        "url"
+      ],
+      "ru": [
+        "браузер",
+        "веб",
+        "страница",
+        "ссылка"
+      ]
+    },
+    {
+      "en": [
+        "http",
+        "api",
+        "rest",
+        "webhook",
+        "integration"
+      ],
+      "ru": [
+        "апи",
+        "интеграция",
+        "вебхук"
+      ]
+    },
+    {
+      "en": [
+        "automation",
+        "workflow",
+        "cron",
+        "schedule",
+        "pipeline"
+      ],
+      "ru": [
+        "автоматизация",
+        "сценарий",
+        "расписание",
+        "конвейер"
+      ]
+    },
+    {
+      "en": [
+        "terminal",
+        "shell",
+        "command",
+        "bash"
+      ],
+      "ru": [
+        "терминал",
+        "команда",
+        "консоль"
+      ]
+    },
+    {
+      "en": [
+        "database",
+        "sql",
+        "sqlite",
+        "postgres"
+      ],
+      "ru": [
+        "база данных",
+        "база",
+        "таблица"
+      ]
+    },
+    {
+      "en": [
+        "backup",
+        "export",
+        "import",
+        "migration",
+        "sync"
+      ],
+      "ru": [
+        "резервная копия",
+        "экспорт",
+        "импорт",
+        "миграция",
+        "синхронизация"
+      ]
+    },
+    {
+      "en": [
+        "notifications",
+        "alerts",
+        "reminder"
+      ],
+      "ru": [
+        "уведомления",
+        "оповещения",
+        "напоминание"
+      ]
+    },
+    {
+      "en": [
+        "chat",
+        "messenger",
+        "telegram",
+        "discord",
+        "slack"
+      ],
+      "ru": [
+        "чат",
+        "мессенджер",
+        "телеграм",
+        "дискорд",
+        "слак"
+      ]
+    },
+    {
+      "en": [
+        "email",
+        "mail",
+        "smtp"
+      ],
+      "ru": [
+        "почта",
+        "письмо",
+        "рассылка"
+      ]
+    },
+    {
+      "en": [
+        "calendar",
+        "meeting",
+        "task",
+        "todo"
+      ],
+      "ru": [
+        "календарь",
+        "встреча",
+        "задача",
+        "дела"
+      ]
+    },
+    {
+      "en": [
+        "document",
+        "docs",
+        "markdown",
+        "pdf",
+        "word"
+      ],
+      "ru": [
+        "документ",
+        "документация",
+        "маркдаун",
+        "ворд"
+      ]
+    },
+    {
+      "en": [
+        "spreadsheet",
+        "excel",
+        "table",
+        "csv"
+      ],
+      "ru": [
+        "эксель",
+        "цсв"
+      ]
+    },
+    {
+      "en": [
+        "presentation",
+        "slides",
+        "pptx"
+      ],
+      "ru": [
+        "презентация",
+        "слайды"
+      ]
+    },
+    {
+      "en": [
+        "model",
+        "llm",
+        "openai",
+        "claude",
+        "deepseek",
+        "gigachat"
+      ],
+      "ru": [
+        "модель",
+        "нейросеть",
+        "ии"
+      ]
+    },
+    {
+      "en": [
+        "prompt",
+        "prompting",
+        "system prompt"
+      ],
+      "ru": [
+        "промпт",
+        "подсказка модели"
+      ]
+    },
+    {
+      "en": [
+        "agent",
+        "agent teams",
+        "subagent",
+        "orchestration"
+      ],
+      "ru": [
+        "агент",
+        "команда агентов",
+        "оркестрация"
+      ]
+    },
+    {
+      "en": [
+        "token",
+        "cost",
+        "usage",
+        "budget",
+        "limit"
+      ],
+      "ru": [
+        "токены",
+        "стоимость",
+        "расход",
+        "бюджет",
+        "лимит"
+      ]
+    },
+    {
+      "en": [
+        "cache",
+        "caching",
+        "performance",
+        "speed"
+      ],
+      "ru": [
+        "кэш",
+        "кэширование",
+        "производительность",
+        "скорость"
+      ]
+    },
+    {
+      "en": [
+        "ui",
+        "interface",
+        "theme",
+        "design",
+        "color"
+      ],
+      "ru": [
+        "интерфейс",
+        "тема",
+        "дизайн",
+        "цвет"
+      ]
+    },
+    {
+      "en": [
+        "settings",
+        "config",
+        "configuration",
+        "profile"
+      ],
+      "ru": [
+        "настройки",
+        "конфиг",
+        "конфигурация",
+        "профиль"
+      ]
+    },
+    {
+      "en": [
+        "plugin",
+        "extension",
+        "addon",
+        "marketplace"
+      ],
+      "ru": [
+        "плагин",
+        "расширение",
+        "маркет",
+        "магазин"
+      ]
+    },
+    {
+      "en": [
+        "install",
+        "update",
+        "upgrade",
+        "release",
+        "version"
+      ],
+      "ru": [
+        "установка",
+        "обновление",
+        "версия",
+        "релиз"
+      ]
+    },
+    {
+      "en": [
+        "changelog",
+        "history",
+        "diff",
+        "whats new"
+      ],
+      "ru": [
+        "история",
+        "изменения",
+        "что нового"
+      ]
+    },
+    {
+      "en": [
+        "help",
+        "docs",
+        "guide",
+        "tutorial",
+        "faq"
+      ],
+      "ru": [
+        "справка",
+        "руководство",
+        "урок",
+        "частые вопросы"
+      ]
+    },
+    {
+      "en": [
+        "screenshot",
+        "image",
+        "visual",
+        "mockup"
+      ],
+      "ru": [
+        "макет",
+        "визуал"
+      ]
+    },
+    {
+      "en": [
+        "desktop",
+        "window",
+        "tray",
+        "autostart"
+      ],
+      "ru": [
+        "рабочий стол",
+        "окно",
+        "трей",
+        "автозапуск"
+      ]
+    },
+    {
+      "en": [
+        "file picker",
+        "drag and drop",
+        "upload",
+        "download"
+      ],
+      "ru": [
+        "загрузка",
+        "скачивание",
+        "перетаскивание"
+      ]
+    },
+    {
+      "en": [
+        "zip",
+        "archive",
+        "compression"
+      ],
+      "ru": [
+        "архив",
+        "сжатие",
+        "зип"
+      ]
+    },
+    {
+      "en": [
+        "json",
+        "yaml",
+        "xml",
+        "parse",
+        "format"
+      ],
+      "ru": [
+        "парсинг",
+        "разбор",
+        "формат данных"
+      ]
+    },
+    {
+      "en": [
+        "regex",
+        "regular expression",
+        "pattern"
+      ],
+      "ru": [
+        "регулярное выражение",
+        "шаблон"
+      ]
+    },
+    {
+      "en": [
+        "map",
+        "diagram",
+        "graph",
+        "visualization"
+      ],
+      "ru": [
+        "карта",
+        "схема",
+        "диаграмма",
+        "визуализация"
+      ]
+    },
+    {
+      "en": [
+        "chart",
+        "plot",
+        "graph",
+        "data viz"
+      ],
+      "ru": [
+        "график",
+        "данные"
+      ]
+    },
+    {
+      "en": [
+        "monitor",
+        "system",
+        "process",
+        "resource"
+      ],
+      "ru": [
+        "мониторинг",
+        "система",
+        "процесс",
+        "ресурсы"
+      ]
+    },
+    {
+      "en": [
+        "network",
+        "request",
+        "proxy",
+        "cors"
+      ],
+      "ru": [
+        "сеть",
+        "запрос",
+        "прокси"
+      ]
+    },
+    {
+      "en": [
+        "encryption",
+        "hash",
+        "signature",
+        "jwt"
+      ],
+      "ru": [
+        "шифрование",
+        "хеш",
+        "подпись",
+        "токен доступа"
+      ]
+    },
+    {
+      "en": [
+        "weather",
+        "news",
+        "time",
+        "date"
+      ],
+      "ru": [
+        "погода",
+        "новости",
+        "время",
+        "дата"
+      ]
+    },
+    {
+      "en": [
+        "music",
+        "player",
+        "playlist",
+        "spotify"
+      ],
+      "ru": [
+        "плеер",
+        "плейлист"
+      ]
+    },
+    {
+      "en": [
+        "game",
+        "gaming",
+        "steam"
+      ],
+      "ru": [
+        "игра",
+        "игровой"
+      ]
+    },
+    {
+      "en": [
+        "shopping",
+        "price",
+        "order",
+        "delivery"
+      ],
+      "ru": [
+        "покупки",
+        "цена",
+        "заказ",
+        "доставка"
+      ]
+    },
+    {
+      "en": [
+        "health",
+        "fitness",
+        "sport",
+        "workout"
+      ],
+      "ru": [
+        "здоровье",
+        "фитнес",
+        "спорт",
+        "тренировка"
+      ]
+    },
+    {
+      "en": [
+        "education",
+        "learn",
+        "course",
+        "study"
+      ],
+      "ru": [
+        "обучение",
+        "курс",
+        "учиться"
+      ]
+    },
+    {
+      "en": [
+        "finance",
+        "money",
+        "accounting",
+        "tax"
+      ],
+      "ru": [
+        "финансы",
+        "деньги",
+        "учёт",
+        "налоги"
+      ]
+    },
+    {
+      "en": [
+        "iot",
+        "home",
+        "smart home",
+        "device"
+      ],
+      "ru": [
+        "умный дом",
+        "устройство",
+        "датчик"
+      ]
+    },
+    {
+      "en": [
+        "mobile",
+        "android",
+        "ios",
+        "phone"
+      ],
+      "ru": [
+        "мобильный",
+        "андроид",
+        "телефон"
+      ]
+    },
+    {
+      "en": [
+        "windows",
+        "macos",
+        "linux",
+        "wsl"
+      ],
+      "ru": [
+        "виндовс",
+        "линукс"
+      ]
+    },
+    {
+      "en": [
+        "docker",
+        "container",
+        "kubernetes",
+        "deploy",
+        "ci"
+      ],
+      "ru": [
+        "докер",
+        "контейнер",
+        "развёртывание",
+        "сборка"
+      ]
+    },
+    {
+      "en": [
+        "n8n",
+        "zapier",
+        "make",
+        "low code",
+        "no code"
+      ],
+      "ru": [
+        "низкий код",
+        "конструктор сценариев"
+      ]
+    },
+    {
+      "en": [
+        "spell",
+        "grammar",
+        "typo",
+        "proofread"
+      ],
+      "ru": [
+        "орфография",
+        "грамматика",
+        "опечатка",
+        "вычитка"
+      ]
+    },
+    {
+      "en": [
+        "transliteration",
+        "keyboard layout",
+        "layout"
+      ],
+      "ru": [
+        "раскладка",
+        "транслит",
+        "клавиатура"
+      ]
+    },
+    {
+      "en": [
+        "summary",
+        "summarize",
+        "abstract",
+        "brief"
+      ],
+      "ru": [
+        "конспект",
+        "краткое содержание",
+        "суммаризация"
+      ]
+    },
+    {
+      "en": [
+        "compress",
+        "truncate",
+        "context window"
+      ],
+      "ru": [
+        "сжатие контекста",
+        "окно контекста"
+      ]
+    },
+    {
+      "en": [
+        "approval",
+        "permission",
+        "confirmation"
+      ],
+      "ru": [
+        "подтверждение",
+        "согласование"
+      ]
+    },
+    {
+      "en": [
+        "log",
+        "logging",
+        "trace",
+        "telemetry"
+      ],
+      "ru": [
+        "лог",
+        "журнал",
+        "телеметрия"
+      ]
+    },
+    {
+      "en": [
+        "queue",
+        "job",
+        "worker",
+        "background"
+      ],
+      "ru": [
+        "очередь",
+        "фоновая работа"
+      ]
+    },
+    {
+      "en": [
+        "web scraping",
+        "crawler",
+        "parser",
+        "extract"
+      ],
+      "ru": [
+        "парсер",
+        "сбор данных",
+        "извлечение"
+      ]
+    },
+    {
+      "en": [
+        "tts",
+        "voice",
+        "microphone",
+        "recording"
+      ],
+      "ru": [
+        "микрофон",
+        "запись",
+        "голосовая заметка"
+      ]
+    },
+    {
+      "en": [
+        "emoji",
+        "sticker",
+        "avatar",
+        "profile picture"
+      ],
+      "ru": [
+        "эмодзи",
+        "аватар",
+        "стикер"
+      ]
+    },
+    {
+      "en": [
+        "font",
+        "typography",
+        "letter"
+      ],
+      "ru": [
+        "шрифт",
+        "типографика",
+        "буква"
+      ]
+    },
+    {
+      "en": [
+        "color",
+        "palette",
+        "gradient",
+        "theme"
+      ],
+      "ru": [
+        "палитра",
+        "градиент",
+        "цветовая схема"
+      ]
+    },
+    {
+      "en": [
+        "icon",
+        "logo",
+        "svg",
+        "vector"
+      ],
+      "ru": [
+        "иконка",
+        "логотип",
+        "вектор"
+      ]
+    },
+    {
+      "en": [
+        "pdf",
+        "scan",
+        "document recognition"
+      ],
+      "ru": [
+        "сканирование документа",
+        "распознавание документа"
+      ]
+    },
+    {
+      "en": [
+        "ocr",
+        "handwriting",
+        "captcha"
+      ],
+      "ru": [
+        "капча",
+        "рукописный текст"
+      ]
+    },
+    {
+      "en": [
+        "chatgpt",
+        "openrouter",
+        "gemini",
+        "mistral",
+        "local model",
+        "ollama"
+      ],
+      "ru": [
+        "локальная модель",
+        "оллама"
+      ]
+    },
+    {
+      "en": [
+        "cli",
+        "command line",
+        "script",
+        "shell script"
+      ],
+      "ru": [
+        "командная строка",
+        "скрипт"
+      ]
+    },
+    {
+      "en": [
+        "package",
+        "npm",
+        "dependency",
+        "version pin"
+      ],
+      "ru": [
+        "пакет",
+        "зависимость"
+      ]
+    },
+    {
+      "en": [
+        "docs site",
+        "website",
+        "static site",
+        "ssg"
+      ],
+      "ru": [
+        "сайт",
+        "статический сайт"
+      ]
+    },
+    {
+      "en": [
+        "blog",
+        "cms",
+        "content"
+      ],
+      "ru": [
+        "блог",
+        "контент",
+        "статья"
+      ]
+    },
+    {
+      "en": [
+        "social",
+        "post",
+        "publish",
+        "scheduler"
+      ],
+      "ru": [
+        "пост",
+        "публикация",
+        "соцсети"
+      ]
+    },
+    {
+      "en": [
+        "seo",
+        "marketing",
+        "promotion",
+        "stars"
+      ],
+      "ru": [
+        "продвижение",
+        "реклама",
+        "звёзды"
+      ]
+    },
+    {
+      "en": [
+        "review",
+        "rating",
+        "feedback"
+      ],
+      "ru": [
+        "отзыв",
+        "рейтинг",
+        "обратная связь"
+      ]
+    },
+    {
+      "en": [
+        "bug",
+        "issue",
+        "ticket",
+        "support"
+      ],
+      "ru": [
+        "баг",
+        "проблема",
+        "тикет",
+        "поддержка"
+      ]
+    },
+    {
+      "en": [
+        "roadmap",
+        "plan",
+        "goal",
+        "task tracking"
+      ],
+      "ru": [
+        "план",
+        "цель",
+        "трекер задач"
+      ]
+    },
+    {
+      "en": [
+        "network",
+        "wifi",
+        "bluetooth",
+        "usb"
+      ],
+      "ru": [
+        "вайфай",
+        "блютуз",
+        "юсб"
+      ]
+    },
+    {
+      "en": [
+        "battery",
+        "power",
+        "energy",
+        "cpu load"
+      ],
+      "ru": [
+        "батарея",
+        "питание",
+        "нагрузка"
+      ]
+    },
+    {
+      "en": [
+        "file converter",
+        "image converter",
+        "format conversion"
+      ],
+      "ru": [
+        "конвертер",
+        "преобразование формата"
+      ]
+    },
+    {
+      "en": [
+        "transcription",
+        "subtitle",
+        "caption"
+      ],
+      "ru": [
+        "транскрипция",
+        "субтитры",
+        "подписи"
+      ]
+    },
+    {
+      "en": [
+        "meeting notes",
+        "call summary",
+        "minutes"
+      ],
+      "ru": [
+        "заметки встречи",
+        "протокол"
+      ]
+    },
+    {
+      "en": [
+        "knowledge base",
+        "wiki",
+        "faq"
+      ],
+      "ru": [
+        "база знаний",
+        "вики"
+      ]
+    },
+    {
+      "en": [
+        "bookmark",
+        "read later",
+        "link collection"
+      ],
+      "ru": [
+        "закладки",
+        "сохранить ссылку"
+      ]
+    },
+    {
+      "en": [
+        "clipboard",
+        "copy paste",
+        "snippet"
+      ],
+      "ru": [
+        "буфер обмена",
+        "сниппет",
+        "фрагмент"
+      ]
+    },
+    {
+      "en": [
+        "hotkey",
+        "shortcut",
+        "keybinding"
+      ],
+      "ru": [
+        "горячая клавиша",
+        "сочетание клавиш"
+      ]
+    },
+    {
+      "en": [
+        "emoji picker",
+        "unicode"
+      ],
+      "ru": [
+        "юникод",
+        "символы"
+      ]
+    },
+    {
+      "en": [
+        "dark mode",
+        "light mode",
+        "contrast"
+      ],
+      "ru": [
+        "тёмная тема",
+        "светлая тема",
+        "контраст"
+      ]
+    },
+    {
+      "en": [
+        "accessibility",
+        "a11y",
+        "screen reader"
+      ],
+      "ru": [
+        "доступность",
+        "скринридер"
+      ]
+    },
+    {
+      "en": [
+        "data export",
+        "csv export",
+        "json export"
+      ],
+      "ru": [
+        "выгрузка данных"
+      ]
+    },
+    {
+      "en": [
+        "webhook",
+        "callback",
+        "event"
+      ],
+      "ru": [
+        "событие",
+        "колбэк"
+      ]
+    },
+    {
+      "en": [
+        "rate limit",
+        "quota",
+        "throttle"
+      ],
+      "ru": [
+        "ограничение запросов",
+        "квота"
+      ]
+    },
+    {
+      "id": "timers",
+      "en": [
+        "timer",
+        "timers",
+        "countdown",
+        "stopwatch",
+        "alarm",
+        "pomodoro",
+        "reminder timer"
+      ],
+      "ru": [
+        "таймер",
+        "таймеры",
+        "таймеров",
+        "секундомер",
+        "будильник",
+        "обратный отсчет",
+        "помодоро",
+        "напоминание по времени"
+      ]
+    },
+    {
+      "id": "backups",
+      "en": [
+        "backup",
+        "backups",
+        "snapshot",
+        "restore",
+        "restore point",
+        "dump",
+        "archival copy"
+      ],
+      "ru": [
+        "резервное копирование",
+        "резервные копии",
+        "бэкап",
+        "бэкапы",
+        "снапшот",
+        "восстановление из копии",
+        "дамп",
+        "архивная копия"
+      ]
+    },
+    {
+      "id": "migrations",
+      "en": [
+        "migration",
+        "migrations",
+        "schema migration",
+        "upgrade path",
+        "data migration"
+      ],
+      "ru": [
+        "миграции",
+        "миграций",
+        "миграция схемы",
+        "миграция данных",
+        "переезд схемы"
+      ]
+    },
+    {
+      "id": "podcasts",
+      "en": [
+        "podcast",
+        "podcasts",
+        "episode",
+        "rss episode",
+        "audio show"
+      ],
+      "ru": [
+        "подкаст",
+        "подкасты",
+        "подкастов",
+        "выпуск подкаста",
+        "аудиошоу"
+      ]
+    },
+    {
+      "id": "logging",
+      "en": [
+        "log",
+        "logs",
+        "logging",
+        "logfile",
+        "logger",
+        "structured log",
+        "log level"
+      ],
+      "ru": [
+        "логи",
+        "логов",
+        "логирование",
+        "журнал логов",
+        "лог-файл",
+        "уровень логов",
+        "запись логов"
+      ]
+    },
+    {
+      "id": "secrets",
+      "en": [
+        "secrets",
+        "secret",
+        "vault",
+        "credentials",
+        "credential store",
+        "password manager",
+        "key vault",
+        "environment secrets"
+      ],
+      "ru": [
+        "секретов",
+        "секрет",
+        "хранилище секретов",
+        "менеджер паролей",
+        "менеджер секретов",
+        "учетные данные",
+        "переменные окружения с секретами"
+      ]
+    },
+    {
+      "id": "file-search",
+      "en": [
+        "file search",
+        "find files",
+        "glob",
+        "grep",
+        "file indexer",
+        "full text search files",
+        "fuzzy finder"
+      ],
+      "ru": [
+        "поиск по файлам",
+        "поиск файлов",
+        "найти файл",
+        "глоб",
+        "греп",
+        "индексация файлов",
+        "поиск по содержимому файлов"
+      ]
+    },
+    {
+      "id": "codegen",
+      "en": [
+        "code generation",
+        "codegen",
+        "scaffold",
+        "boilerplate generation",
+        "generate code",
+        "project scaffold"
+      ],
+      "ru": [
+        "генерация кода",
+        "кодогенерация",
+        "каркас проекта",
+        "скаффолд",
+        "генерация шаблонов кода",
+        "сгенерировать код"
+      ]
+    },
+    {
+      "id": "scheduler",
+      "en": [
+        "scheduler",
+        "scheduling",
+        "cron",
+        "task scheduler",
+        "scheduled job",
+        "recurring task"
+      ],
+      "ru": [
+        "планировщик",
+        "планировщик задач",
+        "расписание запусков",
+        "крон",
+        "периодическая задача",
+        "отложенный запуск"
+      ]
+    },
+    {
+      "id": "feeds",
+      "en": [
+        "rss",
+        "atom",
+        "feed",
+        "news feed",
+        "feed reader",
+        "subscription feed"
+      ],
+      "ru": [
+        "rss",
+        "рсс",
+        "лента",
+        "фид",
+        "новостная лента",
+        "чтение лент",
+        "подписка на ленту"
+      ]
+    },
+    {
+      "id": "speech-to-text",
+      "en": [
+        "stt",
+        "speech to text",
+        "asr",
+        "transcription",
+        "transcribe",
+        "voice transcription"
+      ],
+      "ru": [
+        "стт",
+        "транскрибация",
+        "транскрипция речи",
+        "перевод речи в текст"
+      ]
+    },
+    {
+      "id": "appearance",
+      "en": [
+        "theme",
+        "themes",
+        "dark mode",
+        "light theme",
+        "appearance",
+        "skin",
+        "color scheme"
+      ],
+      "ru": [
+        "темы",
+        "темная тема",
+        "оформление",
+        "скин",
+        "ночной режим"
+      ]
+    },
+    {
+      "id": "containers",
+      "en": [
+        "docker",
+        "dockerfile",
+        "container",
+        "image build",
+        "compose"
+      ],
+      "ru": [
+        "докерфайл",
+        "образ контейнера",
+        "сборка образа"
+      ]
+    },
+    {
+      "id": "kubernetes",
+      "en": [
+        "kubernetes",
+        "k8s",
+        "kubectl",
+        "helm",
+        "cluster",
+        "pod"
+      ],
+      "ru": [
+        "кубернетес",
+        "к8с",
+        "кубстл",
+        "хелм",
+        "кластер",
+        "под"
+      ]
+    },
+    {
+      "id": "messengers",
+      "en": [
+        "telegram",
+        "telegram bot",
+        "slack",
+        "discord",
+        "webhook message"
+      ],
+      "ru": [
+        "телеграмм",
+        "телеграм-бот",
+        "вебхук-сообщение"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "ai",
+      "emoji": "🤖",
+      "label": "Искусственный интеллект",
+      "en": [
+        "ai",
+        "llm",
+        "model",
+        "agent",
+        "prompt",
+        "neural",
+        "gpt",
+        "openai",
+        "deepseek",
+        "claude"
+      ],
+      "ru": [
+        "нейросеть",
+        "модель",
+        "ии",
+        "агент",
+        "промпт"
+      ]
+    },
+    {
+      "id": "images",
+      "emoji": "🖼️",
+      "label": "Изображения и графика",
+      "en": [
+        "image",
+        "picture",
+        "photo",
+        "graphic",
+        "svg",
+        "icon",
+        "design",
+        "canvas",
+        "video",
+        "gif"
+      ],
+      "ru": [
+        "изображение",
+        "картинка",
+        "фото",
+        "графика",
+        "иконка",
+        "дизайн",
+        "видео"
+      ]
+    },
+    {
+      "id": "coding",
+      "emoji": "💻",
+      "label": "Программирование",
+      "en": [
+        "code",
+        "programming",
+        "developer",
+        "refactor",
+        "lint",
+        "test",
+        "debug",
+        "git",
+        "compile",
+        "typescript",
+        "python"
+      ],
+      "ru": [
+        "код",
+        "программирование",
+        "рефакторинг",
+        "тесты",
+        "отладка",
+        "гит"
+      ]
+    },
+    {
+      "id": "browser",
+      "emoji": "🌐",
+      "label": "Браузер и интернет",
+      "en": [
+        "browser",
+        "web",
+        "page",
+        "http",
+        "url",
+        "scraping",
+        "crawler",
+        "html",
+        "dom"
+      ],
+      "ru": [
+        "браузер",
+        "веб",
+        "страница",
+        "ссылка",
+        "парсер"
+      ]
+    },
+    {
+      "id": "automation",
+      "emoji": "⚙️",
+      "label": "Автоматизация",
+      "en": [
+        "automation",
+        "workflow",
+        "cron",
+        "schedule",
+        "pipeline",
+        "script",
+        "bot",
+        "job"
+      ],
+      "ru": [
+        "автоматизация",
+        "сценарий",
+        "расписание",
+        "бот",
+        "скрипт"
+      ]
+    },
+    {
+      "id": "files",
+      "emoji": "📁",
+      "label": "Работа с файлами",
+      "en": [
+        "file",
+        "folder",
+        "path",
+        "zip",
+        "archive",
+        "backup",
+        "export",
+        "import",
+        "convert"
+      ],
+      "ru": [
+        "файл",
+        "папка",
+        "архив",
+        "копия",
+        "экспорт",
+        "конвертер"
+      ]
+    },
+    {
+      "id": "integrations",
+      "emoji": "🔌",
+      "label": "Интеграции и API",
+      "en": [
+        "api",
+        "integration",
+        "webhook",
+        "rest",
+        "sdk",
+        "telegram",
+        "discord",
+        "slack",
+        "notion",
+        "email",
+        "database"
+      ],
+      "ru": [
+        "апи",
+        "интеграция",
+        "вебхук",
+        "телеграм",
+        "дискорд",
+        "почта",
+        "база данных"
+      ]
+    },
+    {
+      "id": "analytics",
+      "emoji": "🔍",
+      "label": "Поиск и аналитика",
+      "en": [
+        "search",
+        "analytics",
+        "metrics",
+        "statistics",
+        "report",
+        "dashboard",
+        "monitor",
+        "log"
+      ],
+      "ru": [
+        "поиск",
+        "аналитика",
+        "метрики",
+        "статистика",
+        "отчёт",
+        "мониторинг"
+      ]
+    },
+    {
+      "id": "devtools",
+      "emoji": "🛠️",
+      "label": "Инструменты разработчика",
+      "en": [
+        "cli",
+        "terminal",
+        "shell",
+        "docker",
+        "deploy",
+        "ci",
+        "build",
+        "package",
+        "npm",
+        "config",
+        "settings"
+      ],
+      "ru": [
+        "терминал",
+        "консоль",
+        "докер",
+        "сборка",
+        "пакет",
+        "настройки"
+      ]
+    }
+  ]
+}

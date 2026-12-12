@@ -1,32 +1,57 @@
 /**
  * market-ru host side.
  *
- * Serves the Russian translation dictionary used by the Plugin Market card
- * descriptions (dshmarket renders `description[lang] || description.en`, so
- * replacing `description.en` is enough for every non-Chinese UI locale).
+ * Русификация Plugin Market + сопутствующие инструменты: поиск по-русски,
+ * безопасность плагинов, история обновлений, проверка переводчиков.
  *
- * Routes:
- *   GET  /market-ru/cache      -> { descriptions, settings, labels, hints }
- *   GET  /market-ru/settings   -> { settings, labels, hints, defaults, file }
- *   POST /market-ru/settings   -> patch -> saved settings
- *   GET  /market-ru/stats      -> counters for the settings dialog
- *   GET  /market-ru/health     -> version and diagnostics for a quick check
- *   POST /market-ru/translate  -> { texts: [en, ...] } -> { items: [{src, dst}] }
+ * Маршруты:
+ *   GET  /market-ru/cache              -> { descriptions, settings, labels, hints, engines, providers }
+ *   GET  /market-ru/settings           -> текущие настройки + метаданные для формы
+ *   POST /market-ru/settings           -> { patch } | { reset: true } -> сохранённые настройки
+ *   GET  /market-ru/stats              -> счётчики словаря, статистика переводчика, версия
+ *   GET  /market-ru/health             -> быстрая диагностика
+ *   POST /market-ru/translate          -> { texts: [...] } -> { items: [{src, dst, provider}] }
+ *   POST /market-ru/engine-test        -> { id, config } -> { ok, ms, sample }
+ *   POST /market-ru/cache/clear        -> очистка выученного словаря и кэшей анализа
+ *   GET  /market-ru/data/search.json   -> словарь синонимов для клиентского поиска
+ *   POST /market-ru/security           -> { plugin } -> отчёт о рисках
+ *   POST /market-ru/changelog          -> { url } -> история версий из CHANGELOG.md
+ *   GET  /market-ru/releases           -> история версий самого плагина (из CHANGELOG.md в бандле)
+ *   GET  /market-ru/update-check       -> сравнение установленной версии с последним релизом GitHub
  *
- * The shipped data.json holds the pre-translated catalog; anything the user
- * browses afterwards is translated on demand and persisted per profile.
+ * Словарь перевода приходит из data/dictionary.json.gz, новые строки
+ * переводятся на лету и складываются в профиль пользователя.
  */
 import { readFile, writeFile, stat } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { translateSmart, polish } from './lib/ru.mjs'
-import { DEFAULTS, ENGINES, HINTS, LABELS, SETTINGS_FILE, llmConfigured, loadSettings, saveSettings, profileDir } from './lib/settings.mjs'
+import { polish, usage, chainFor, recordAttempt } from './lib/ru.mjs'
+import {
+  DEFAULTS,
+  HINTS,
+  LABELS,
+  SETTINGS_FILE,
+  engineOptions,
+  loadSettings,
+  providerChain,
+  providerMeta,
+  providerReady,
+  resetSettings,
+  saveSettings,
+  profileDir,
+} from './lib/settings.mjs'
+import { testProvider, PROVIDER_IDS, translateBatchWithChain } from './lib/providers.mjs'
+import { analyzePlugin, clearSecurityCache, LEVELS } from './lib/security.mjs'
+import { loadChangelog, parseChangelog, clearChangelogCache } from './lib/changelog.mjs'
+import { EMPTY_SYNONYMS } from './lib/search.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const BUNDLED_DATA = join(here, 'data', 'dictionary.json')
 const BUNDLED_GZ = join(here, 'data', 'dictionary.json.gz')
+const BUNDLED_DATA = join(here, 'data', 'dictionary.json')
+const SEARCH_DATA = join(here, 'data', 'search-synonyms.json')
+const CHANGELOG_FILE = join(here, 'CHANGELOG.md')
 const CACHE_FILE = join(profileDir(), 'market-ru-cache.json')
 const VERSION = (() => {
   try {
@@ -35,10 +60,14 @@ const VERSION = (() => {
     return '0.0.0'
   }
 })()
+const REPO_SLUG = 'Aeroflot2021/dsh-market-ru'
 
 let bundled = null
 let bundledStamp = 0
 let own = null
+let searchData = null
+let releasesCache = { at: 0, value: null }
+let updateCache = { at: 0, value: null }
 
 async function readJson(file, fallback) {
   try {
@@ -112,162 +141,430 @@ async function readBody(request, limit = 512 * 1024) {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-const settingsPayload = (settings) => ({
-  settings,
-  labels: LABELS,
-  hints: HINTS,
-  defaults: DEFAULTS,
-  engines: ENGINES,
-  file: SETTINGS_FILE,
-})
+async function readJsonBody(request) {
+  const text = await readBody(request)
+  if (!text.trim()) return {}
+  return JSON.parse(text)
+}
+
+function semverParts(version) {
+  return String(version ?? '')
+    .replace(/^v/, '')
+    .split('.')
+    .map((part) => Number.parseInt(part, 10) || 0)
+}
+
+function isNewer(candidate, current) {
+  const a = semverParts(candidate)
+  const b = semverParts(current)
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    if ((a[index] ?? 0) > (b[index] ?? 0)) return true
+    if ((a[index] ?? 0) < (b[index] ?? 0)) return false
+  }
+  return false
+}
+
+const settingsPayload = async (settings) => {
+  const providers = providerMeta()
+  const ready = {}
+  for (const id of PROVIDER_IDS) ready[id] = providerReady(id, settings)
+  return {
+    settings,
+    labels: LABELS,
+    hints: HINTS,
+    defaults: DEFAULTS,
+    engines: engineOptions(),
+    providers,
+    ready,
+    levels: LEVELS,
+    chain: providerChain(settings),
+    file: SETTINGS_FILE,
+    version: VERSION,
+  }
+}
 
 export const name = 'market-ru'
 
 export const inject = ['webServer']
 
 export function apply(ctx) {
-  const cacheRoute = ctx.webServer.register({
-    kind: 'exact',
-    path: '/market-ru/cache',
-    handler: async (request, response) => {
-      if (request.method !== 'GET') {
-        sendJson(response, 405, { error: 'method not allowed' }, request)
-        return
-      }
-      try {
-        const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
-        // Кураторский словарь важнее машинного перевода, накопленного на лету.
-        sendJson(response, 200, { descriptions: { ...mine.descriptions, ...base }, ...settingsPayload(settings) }, request)
-      } catch (error) {
-        sendJson(response, 500, { error: String(error?.message ?? error) }, request)
-      }
-    },
-  })
+  const routes = []
+  const register = (route) => {
+    routes.push(route)
+  }
 
-  ctx.effect(() => cacheRoute)
+  // --- кэш словаря и настроек ------------------------------------------------
 
-  const settingsRoute = ctx.webServer.register({
-    kind: 'exact',
-    path: '/market-ru/settings',
-    handler: async (request, response) => {
-      try {
-        if (request.method === 'GET') {
-          sendJson(response, 200, settingsPayload(await loadSettings()), request)
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/cache',
+      handler: async (request, response) => {
+        if (request.method !== 'GET') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
           return
         }
+        try {
+          const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
+          // Кураторский словарь важнее машинного перевода, накопленного на лету.
+          const payload = { descriptions: { ...mine.descriptions, ...base }, ...(await settingsPayload(settings)) }
+          sendJson(response, 200, payload, request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- настройки -------------------------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/settings',
+      handler: async (request, response) => {
+        try {
+          if (request.method === 'GET') {
+            sendJson(response, 200, await settingsPayload(await loadSettings()), request)
+            return
+          }
+          if (request.method !== 'POST') {
+            sendJson(response, 405, { error: 'method not allowed' }, request)
+            return
+          }
+          const body = await readJsonBody(request)
+          const patch = body?.patch && typeof body.patch === 'object' ? body.patch : body
+          const saved = body?.reset === true || patch?.reset === true ? await resetSettings() : await saveSettings(patch)
+          sendJson(response, 200, await settingsPayload(saved), request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- статистика и диагностика ----------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/stats',
+      handler: async (request, response) => {
+        try {
+          const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
+          sendJson(
+            response,
+            200,
+            {
+              bundled: Object.keys(base).length,
+              learned: Object.keys(mine.descriptions).length,
+              settingsFile: SETTINGS_FILE,
+              version: VERSION,
+              engine: settings.engine,
+              chain: providerChain(settings),
+              requests: usage.requests,
+              hits: usage.hits,
+              failures: usage.failures,
+              byProvider: usage.byProvider,
+              lastError: usage.lastError,
+            },
+            request,
+          )
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/health',
+      handler: async (request, response) => {
+        try {
+          const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
+          sendJson(
+            response,
+            200,
+            {
+              ok: true,
+              version: VERSION,
+              bundled: Object.keys(base).length,
+              learned: Object.keys(mine.descriptions).length,
+              engine: settings.engine,
+              chain: providerChain(settings),
+              engineReady: providerReady(settings.engine, settings),
+              autoTranslate: settings.autoTranslate,
+              polish: settings.polish,
+              searchRu: settings.searchRu,
+              security: settings.security,
+              settingsFile: SETTINGS_FILE,
+            },
+            request,
+          )
+        } catch (error) {
+          sendJson(response, 500, { ok: false, error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- перевод ---------------------------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/translate',
+      handler: async (request, response) => {
         if (request.method !== 'POST') {
           sendJson(response, 405, { error: 'method not allowed' }, request)
           return
         }
-        const patch = JSON.parse((await readBody(request)) || '{}')
-        const saved = await saveSettings(patch)
-        sendJson(response, 200, settingsPayload(saved), request)
-      } catch (error) {
-        sendJson(response, 500, { error: String(error?.message ?? error) }, request)
-      }
-    },
-  })
-
-  ctx.effect(() => settingsRoute)
-
-  const statsRoute = ctx.webServer.register({
-    kind: 'exact',
-    path: '/market-ru/stats',
-    handler: async (request, response) => {
-      try {
-        const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
-        sendJson(
-          response,
-          200,
-          {
-            bundled: Object.keys(base).length,
-            learned: Object.keys(mine.descriptions).length,
-            settingsFile: SETTINGS_FILE,
-            llmConfigured: llmConfigured(),
-          },
-          request,
-        )
-      } catch (error) {
-        sendJson(response, 500, { error: String(error?.message ?? error) }, request)
-      }
-    },
-  })
-
-  ctx.effect(() => statsRoute)
-
-  const healthRoute = ctx.webServer.register({
-    kind: 'exact',
-    path: '/market-ru/health',
-    handler: async (request, response) => {
-      try {
-        const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
-        sendJson(
-          response,
-          200,
-          {
-            ok: true,
-            version: VERSION,
-            bundled: Object.keys(base).length,
-            learned: Object.keys(mine.descriptions).length,
-            engine: settings.engine,
-            engineReady: settings.engine === 'llm' ? llmConfigured() : true,
-            autoTranslate: settings.autoTranslate,
-            polish: settings.polish,
-            settingsFile: SETTINGS_FILE,
-          },
-          request,
-        )
-      } catch (error) {
-        sendJson(response, 500, { ok: false, error: String(error?.message ?? error) }, request)
-      }
-    },
-  })
-
-  ctx.effect(() => healthRoute)
-
-  const translateRoute = ctx.webServer.register({
-    kind: 'exact',
-    path: '/market-ru/translate',
-    handler: async (request, response) => {
-      if (request.method !== 'POST') {
-        sendJson(response, 405, { error: 'method not allowed' }, request)
-        return
-      }
-      try {
-        const payload = JSON.parse(await readBody(request))
-        const texts = Array.isArray(payload?.texts)
-          ? payload.texts
-              .filter((text) => typeof text === 'string' && text.trim())
-              .map((text) => (text.length > 4000 ? text.slice(0, 4000) : text))
-              .slice(0, 40)
-          : []
-        const settings = await loadSettings()
-        const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
-        const items = []
-        for (const src of texts) {
-          const known = mine.descriptions[src] ?? base[src]
-          if (known) {
-            items.push({ src, dst: settings.polish ? polish(known) : known })
-            continue
+        try {
+          const payload = await readJsonBody(request)
+          const texts = Array.isArray(payload?.texts)
+            ? payload.texts
+                .filter((text) => typeof text === 'string' && text.trim())
+                .map((text) => (text.length > 4000 ? text.slice(0, 4000) : text))
+                .slice(0, 40)
+            : []
+          const settings = await loadSettings()
+          const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
+          const items = []
+          const pending = []
+          for (const src of texts) {
+            const known = mine.descriptions[src] ?? base[src]
+            if (known) {
+              items.push({ src, dst: settings.polish ? polish(known) : known, provider: 'cache' })
+              continue
+            }
+            if (!settings.autoTranslate) {
+              items.push({ src, dst: null, skipped: true })
+              continue
+            }
+            pending.push({ src, index: items.length })
+            items.push(null)
           }
-          if (!settings.autoTranslate) {
-            items.push({ src, dst: null, skipped: true })
-            continue
+          if (pending.length) {
+            // Один пакетный запрос вместо N последовательных: в разы быстрее.
+            const batch = await translateBatchWithChain(
+              pending.map((entry) => entry.src),
+              { chain: chainFor(settings), configs: settings.providers ?? {}, sl: 'en', tl: 'ru' },
+            )
+            pending.forEach((entry, position) => {
+              const raw = batch.texts[position]
+              const owner = batch.owners?.[position] ?? (raw ? batch.provider : null)
+              const value = raw ? (settings.polish ? polish(raw) : raw) : null
+              if (value) {
+                mine.descriptions[entry.src] = value
+                scheduleSave()
+              }
+              recordAttempt(owner ?? chainFor(settings)[0] ?? 'google', Boolean(value))
+              items[entry.index] = { src: entry.src, dst: value, failed: !value, provider: owner ?? undefined }
+            })
           }
-          const dst = await translateSmart(src, { polishOutput: settings.polish, engine: settings.engine })
-          if (dst) {
-            mine.descriptions[src] = dst
-            scheduleSave()
-          }
-          items.push({ src, dst })
+          sendJson(response, 200, { items, chain: chainFor(settings) }, request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
         }
-        sendJson(response, 200, { items }, request)
-      } catch (error) {
-        sendJson(response, 500, { error: String(error?.message ?? error) }, request)
-      }
-    },
-  })
+      },
+    }),
+  )
 
-  ctx.effect(() => translateRoute)
+  // --- проверка переводчика ---------------------------------------------------
 
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/engine-test',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const payload = await readJsonBody(request)
+          const id = String(payload?.id ?? '')
+          const settings = await loadSettings()
+          const config = { ...(settings.providers?.[id] ?? {}), ...(payload?.config ?? {}) }
+          const result = await testProvider(id, config)
+          sendJson(response, 200, result, request)
+        } catch (error) {
+          sendJson(response, 500, { ok: false, error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- очистка кэшей ----------------------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/cache/clear',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const data = await loadOwn()
+          const removed = Object.keys(data.descriptions).length
+          own = { descriptions: {} }
+          await writeFile(CACHE_FILE, JSON.stringify(own), 'utf8').catch(() => {})
+          clearSecurityCache()
+          clearChangelogCache()
+          usage.reset()
+          sendJson(response, 200, { ok: true, removed }, request)
+        } catch (error) {
+          sendJson(response, 500, { ok: false, error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- словарь синонимов для клиентского поиска -------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/data/search.json',
+      handler: async (request, response) => {
+        try {
+          if (!searchData) searchData = await readJson(SEARCH_DATA, EMPTY_SYNONYMS)
+          sendJson(response, 200, searchData, request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- безопасность плагина ---------------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/security',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const payload = await readJsonBody(request)
+          const plugin = payload?.plugin
+          if (!plugin || typeof plugin !== 'object') {
+            sendJson(response, 400, { error: 'plugin required' }, request)
+            return
+          }
+          const result = await analyzePlugin(plugin, { withSource: payload?.withSource !== false })
+          sendJson(response, 200, result, request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- история обновлений плагина из CHANGELOG --------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/changelog',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const payload = await readJsonBody(request)
+          const raw = String(payload?.url ?? '')
+          const match = raw.match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i) ?? raw.match(/^([\w.-]+)\/([\w.-]+)$/)
+          if (!match) {
+            sendJson(response, 200, { available: false, reason: 'no-github-repo' }, request)
+            return
+          }
+          const owner = match[1]
+          const repo = match[2].replace(/\.git$/, '')
+          const result = await loadChangelog(owner, repo)
+          sendJson(response, 200, { ...result, repo: `${owner}/${repo}` }, request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- релизы самого плагина (из CHANGELOG.md бандла) -------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/releases',
+      handler: async (request, response) => {
+        try {
+          if (releasesCache.value && Date.now() - releasesCache.at < 60_000) {
+            sendJson(response, 200, releasesCache.value, request)
+            return
+          }
+          let releases = []
+          try {
+            releases = parseChangelog(await readFile(CHANGELOG_FILE, 'utf8'))
+          } catch {
+            releases = []
+          }
+          const value = { version: VERSION, releases }
+          releasesCache = { at: Date.now(), value }
+          sendJson(response, 200, value, request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- проверка обновлений ----------------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/update-check',
+      handler: async (request, response) => {
+        try {
+          if (updateCache.value && Date.now() - updateCache.at < 30 * 60 * 1000) {
+            sendJson(response, 200, updateCache.value, request)
+            return
+          }
+          let latest = null
+          try {
+            const api = await fetch(`https://api.github.com/repos/${REPO_SLUG}/releases/latest`, {
+              headers: { 'user-agent': 'dsh-market-ru-update-check', accept: 'application/vnd.github+json' },
+              signal: AbortSignal.timeout(10000),
+            })
+            if (api.ok) {
+              const body = await api.json()
+              latest = { tag: body.tag_name ?? null, name: body.name ?? null, url: body.html_url ?? null, published: body.published_at ?? null }
+            }
+          } catch {
+            latest = null
+          }
+          const value = {
+            current: VERSION,
+            latest,
+            updateAvailable: Boolean(latest?.tag && isNewer(latest.tag, VERSION)),
+            checkedAt: new Date().toISOString(),
+          }
+          updateCache = { at: Date.now(), value }
+          sendJson(response, 200, value, request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  for (const route of routes) ctx.effect(() => route)
 }
