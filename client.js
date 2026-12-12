@@ -1437,17 +1437,40 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ */
 
     let disposed = false
+    let initialized = false
     let removeFetch = () => {}
     let observer = null
     let retryTimer = null
 
+    const teardown = () => {
+      disposed = true
+      observer?.disconnect()
+      observer = null
+      clearInterval(retryTimer)
+      retryTimer = null
+      removeFetch()
+      removeFetch = () => {}
+      document.querySelector('[data-market-ru]')?.remove()
+      document.querySelector('.mr-fab-stack')?.remove()
+      closeOverlay()
+      document.querySelectorAll('.mr-panel, .mr-toast').forEach((node) => node.remove())
+      document.querySelector('style[data-market-ru-css]')?.remove()
+    }
+
     const init = async (ctx) => {
+      // Повторный apply (HMR) не должен ставить второй перехват и второй observer.
+      if (initialized || disposed) return
+      initialized = true
       ctxRef.ctx = ctx ?? null
+      // Подписка на выгрузку ставится ДО первого await: если плагин выгрузят
+      // во время загрузки данных, всё равно всё уберём.
+      ctx?.on?.('dispose', teardown)
       loadPrefs()
       installStyle()
       removeFetch = installInterception()
 
       await loadHostData().catch(() => {})
+      if (disposed) return
       applyAutoLocale(false)
       pump()
 
@@ -1465,18 +1488,6 @@ window.__ModuleLoader__.load({
       })
       observer.observe(document.body ?? document.documentElement, { childList: true, subtree: true })
       retryTimer = setInterval(tick, 1500)
-
-      ctx?.on?.('dispose', () => {
-        disposed = true
-        observer?.disconnect()
-        clearInterval(retryTimer)
-        removeFetch()
-        document.querySelector('[data-market-ru]')?.remove()
-        document.querySelector('.mr-fab-stack')?.remove()
-        closeOverlay()
-        document.querySelectorAll('.mr-panel, .mr-toast').forEach((node) => node.remove())
-        document.querySelector('style[data-market-ru-css]')?.remove()
-      })
     }
 
     return {

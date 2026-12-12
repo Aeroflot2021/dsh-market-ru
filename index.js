@@ -22,7 +22,7 @@
  * Словарь перевода приходит из data/dictionary.json.gz, новые строки
  * переводятся на лету и складываются в профиль пользователя.
  */
-import { readFile, writeFile, stat } from 'node:fs/promises'
+import { readFile, writeFile, stat, rename, mkdir } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -98,19 +98,48 @@ async function loadBundled() {
   return bundled
 }
 
+/** Приводит файл кэша к безопасной форме: не падаем на null/массивах/строках. */
+function normalizeOwn(raw) {
+  const descriptions = raw && typeof raw === 'object' && raw.descriptions && typeof raw.descriptions === 'object' && !Array.isArray(raw.descriptions)
+    ? raw.descriptions
+    : {}
+  const clean = {}
+  for (const [key, value] of Object.entries(descriptions)) {
+    if (typeof key !== 'string' || !key.trim() || typeof value !== 'string' || !value.trim()) continue
+    clean[key.slice(0, 2000)] = value.slice(0, 8000)
+  }
+  return { descriptions: clean }
+}
+
 async function loadOwn() {
-  if (!own) own = await readJson(CACHE_FILE, { descriptions: {} })
-  if (!own.descriptions) own.descriptions = {}
+  if (!own) own = normalizeOwn(await readJson(CACHE_FILE, null))
   return own
 }
 
 let saveTimer = null
+/** Атомарная запись кэша: temp-файл + rename, чтобы не оставить обрезанный JSON. */
+async function persistOwn() {
+  if (!own) return
+  const snapshot = JSON.stringify(own)
+  const tmp = `${CACHE_FILE}.tmp`
+  try {
+    await mkdir(dirname(CACHE_FILE), { recursive: true })
+    await writeFile(tmp, snapshot, 'utf8')
+    await rename(tmp, CACHE_FILE)
+  } catch {
+    try {
+      await writeFile(CACHE_FILE, snapshot, 'utf8')
+    } catch {
+      // диск недоступен — молчать нельзя, но и ронять плагин нельзя
+    }
+  }
+}
+
 function scheduleSave() {
   if (saveTimer) return
   saveTimer = setTimeout(() => {
     saveTimer = null
-    const snapshot = JSON.stringify(own)
-    writeFile(CACHE_FILE, snapshot, 'utf8').catch(() => {})
+    persistOwn().catch(() => {})
   }, 2000)
 }
 
@@ -187,11 +216,34 @@ export const name = 'market-ru'
 
 export const inject = ['webServer']
 
+// HEAD по контракту HTTP обслуживается тем же обработчиком, что GET.
+const isGet = (method) => method === 'GET' || method === 'HEAD'
+
+// Повторный apply (HMR) не должен регистрировать маршруты дважды.
+let applied = false
+
 export function apply(ctx) {
+  if (applied) return
+  applied = true
+
   const routes = []
   const register = (route) => {
     routes.push(route)
   }
+
+  // Все регистрации снимаются при выгрузке плагина.
+  ctx.effect?.(() => () => {
+    applied = false
+    for (const route of routes) {
+      try {
+        route?.dispose?.()
+      } catch {
+        // маршрут мог быть уже снят хостом
+      }
+    }
+    routes.length = 0
+    if (saveTimer) clearTimeout(saveTimer)
+  })
 
   // --- кэш словаря и настроек ------------------------------------------------
 
@@ -200,7 +252,7 @@ export function apply(ctx) {
       kind: 'exact',
       path: '/market-ru/cache',
       handler: async (request, response) => {
-        if (request.method !== 'GET') {
+        if (!isGet(request.method)) {
           sendJson(response, 405, { error: 'method not allowed' }, request)
           return
         }
@@ -250,6 +302,10 @@ export function apply(ctx) {
       kind: 'exact',
       path: '/market-ru/stats',
       handler: async (request, response) => {
+        if (!isGet(request.method)) {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
         try {
           const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
           sendJson(
@@ -282,6 +338,10 @@ export function apply(ctx) {
       kind: 'exact',
       path: '/market-ru/health',
       handler: async (request, response) => {
+        if (!isGet(request.method)) {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
         try {
           const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
           sendJson(
@@ -412,7 +472,7 @@ export function apply(ctx) {
           const data = await loadOwn()
           const removed = Object.keys(data.descriptions).length
           own = { descriptions: {} }
-          await writeFile(CACHE_FILE, JSON.stringify(own), 'utf8').catch(() => {})
+          await persistOwn()
           clearSecurityCache()
           clearChangelogCache()
           usage.reset()
@@ -431,6 +491,10 @@ export function apply(ctx) {
       kind: 'exact',
       path: '/market-ru/data/search.json',
       handler: async (request, response) => {
+        if (!isGet(request.method)) {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
         try {
           if (!searchData) searchData = await readJson(SEARCH_DATA, EMPTY_SYNONYMS)
           sendJson(response, 200, searchData, request)
@@ -505,6 +569,10 @@ export function apply(ctx) {
       kind: 'exact',
       path: '/market-ru/releases',
       handler: async (request, response) => {
+        if (!isGet(request.method)) {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
         try {
           if (releasesCache.value && Date.now() - releasesCache.at < 60_000) {
             sendJson(response, 200, releasesCache.value, request)
@@ -533,6 +601,10 @@ export function apply(ctx) {
       kind: 'exact',
       path: '/market-ru/update-check',
       handler: async (request, response) => {
+        if (!isGet(request.method)) {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
         try {
           if (updateCache.value && Date.now() - updateCache.at < 30 * 60 * 1000) {
             sendJson(response, 200, updateCache.value, request)
