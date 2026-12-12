@@ -71,7 +71,7 @@ window.__ModuleLoader__.load({
             if (data && data.hints) hints = data.hints
             if (data && data.engines) engines = data.engines
             cacheLoaded = true
-            ensureLauncher()
+            ensureSidebarEntry()
           })
           .catch(() => {
             cacheLoaded = true
@@ -266,10 +266,9 @@ window.__ModuleLoader__.load({
           const style = document.createElement('style')
           style.id = styleId
           style.textContent = [
-            '.mr-launcher{position:fixed;left:14px;bottom:14px;z-index:9000;display:flex;align-items:center;gap:6px;',
-            'padding:7px 11px;border-radius:999px;border:1px solid rgba(148,163,184,.35);cursor:pointer;',
-            'background:rgba(15,23,42,.86);color:#e2e8f0;font:600 12px/1 system-ui,sans-serif;backdrop-filter:blur(6px)}',
-            '.mr-launcher:hover{border-color:#8b5cf6;color:#fff}',
+            '.mr-fallback{position:fixed;left:14px;bottom:96px;z-index:9000;width:34px;height:34px;display:grid;place-items:center;',
+            'border-radius:8px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.86);color:#e2e8f0;cursor:pointer;backdrop-filter:blur(6px)}',
+            '.mr-fallback:hover{border-color:#8b5cf6;color:#fff}',
             '.mr-modal-backdrop{position:fixed;inset:0;z-index:9500;background:rgba(2,6,23,.55);display:flex;align-items:center;justify-content:center}',
             '.mr-modal{width:min(560px,92vw);max-height:86vh;overflow:auto;border-radius:14px;padding:18px 20px;',
             'background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);',
@@ -291,17 +290,115 @@ window.__ModuleLoader__.load({
           document.head.appendChild(style)
         }
 
-        let launcher = null
-        const ensureLauncher = () => {
-          if (launcher || typeof document === 'undefined' || !document.body) return
+        const LABEL = 'Русификация'
+        const ROW_SELECTOR = 'button[data-market-ru="1"]'
+        const ICON =
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+          'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M3 5h10"/><path d="M8 5v2c0 3.4-2.2 6.1-5 7.4"/><path d="M14 3v2"/>' +
+          '<path d="M5 12l4 4"/><path d="M13 15l3-7 3 7"/><path d="M14.2 10.4h3.6"/></svg>'
+
+        const HINT = 'Русификация Plugin Market — выбрать, что переводить'
+        const isPluginsLabel = (text) => /^(плагины|plugins|插件|플러그인)$/i.test(String(text || '').trim())
+
+        const buildRow = (templateButton) => {
+          const entry = templateButton.closest('div') || templateButton
+          const clone = entry.cloneNode(true)
+          const reference = [...templateButton.closest('nav').querySelectorAll('button[aria-label]')]
+            .filter((button) => button !== templateButton)
+            .map((button) => button.closest('div'))
+            .find((node) => node && node !== entry)
+          if (reference) {
+            for (const name of [...clone.classList]) {
+              if (!reference.classList.contains(name)) clone.classList.remove(name)
+            }
+          }
+          const buttons = [...clone.querySelectorAll('button')]
+          const main = buttons.length ? buttons[0] : clone
+          buttons.slice(1).forEach((button) => button.remove())
+          main.setAttribute('data-market-ru', '1')
+          main.setAttribute('aria-label', LABEL)
+          main.setAttribute('title', HINT)
+          for (const name of ['aria-current', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'data-selected']) {
+            main.removeAttribute(name)
+          }
+          const svg = main.querySelector('svg')
+          if (svg) svg.outerHTML = ICON
+          else main.insertAdjacentHTML('afterbegin', ICON)
+          const spans = [...main.querySelectorAll('span')]
+          const labelSpan = spans.length > 1 ? spans[spans.length - 1] : null
+          if (labelSpan) labelSpan.textContent = LABEL
+          main.addEventListener(
+            'click',
+            (event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              void openSettings()
+            },
+            true,
+          )
+          return clone
+        }
+
+        const findRow = () => {
+          for (const nav of document.querySelectorAll('nav[aria-label]')) {
+            const buttons = [...nav.querySelectorAll('button[aria-label]')]
+            const plugin = buttons.find((button) => isPluginsLabel(button.getAttribute('aria-label')))
+            if (plugin) return { nav, plugin, entry: plugin.closest('div') || plugin }
+          }
+          return null
+        }
+
+        const watchNav = (nav) => {
+          if (nav.__marketRuWatched) return
+          nav.__marketRuWatched = true
+          const observer = new MutationObserver(() => {
+            if (nav.querySelector(ROW_SELECTOR)) return
+            const found = findRow()
+            if (found && found.nav === nav) found.entry.after(buildRow(found.plugin))
+          })
+          observer.observe(nav, { childList: true })
+        }
+
+        let fallback = null
+        const ensureFallback = () => {
+          if (fallback || document.querySelector(ROW_SELECTOR)) return
           ensureStyles()
-          launcher = document.createElement('button')
-          launcher.className = 'mr-launcher'
-          launcher.type = 'button'
-          launcher.title = 'Русификация рынка плагинов — выбрать, что переводить'
-          launcher.textContent = 'RU'
-          launcher.addEventListener('click', () => void openSettings())
-          document.body.appendChild(launcher)
+          fallback = document.createElement('button')
+          fallback.type = 'button'
+          fallback.className = 'mr-fallback'
+          fallback.title = HINT
+          fallback.setAttribute('aria-label', HINT)
+          fallback.innerHTML = ICON
+          fallback.addEventListener('click', () => void openSettings())
+          document.body.appendChild(fallback)
+        }
+        const dropFallback = () => {
+          if (!fallback) return
+          fallback.remove()
+          fallback = null
+        }
+
+        const ensureSidebarEntry = () => {
+          if (typeof document === 'undefined' || !document.body) return
+          ensureStyles()
+          const found = findRow()
+          if (found) {
+            if (!found.nav.querySelector(ROW_SELECTOR)) found.plugin.after(buildRow(found.plugin))
+            watchNav(found.nav)
+            dropFallback()
+            return
+          }
+          const timer = setInterval(() => {
+            const again = findRow()
+            if (!again) return
+            clearInterval(timer)
+            ensureSidebarEntry()
+          }, 700)
+          setTimeout(() => {
+            clearInterval(timer)
+            if (!findRow() && !document.querySelector(ROW_SELECTOR)) ensureFallback()
+          }, 12000)
         }
 
         const row = (key, checked) => {
@@ -444,8 +541,8 @@ window.__ModuleLoader__.load({
         }
 
         switchLocaleOnce()
-        if (typeof document !== 'undefined' && document.readyState !== 'loading') ensureLauncher()
-        else if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', ensureLauncher)
+        if (typeof document !== 'undefined' && document.readyState !== 'loading') ensureSidebarEntry()
+        else if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', ensureSidebarEntry)
         void disposePatch
       },
     }
