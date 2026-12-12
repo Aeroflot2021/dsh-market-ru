@@ -1449,9 +1449,12 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ */
 
     const applyAutoLocale = (force = false) => {
-      const locale = ctxRef.ctx?.locale
-      if (!locale || typeof locale.setLocale !== 'function') return false
+      // ВАЖНО: обращение к ctx.locale без объявленного inject бросает
+      // "cannot get property locale without inject" прямо в getter'е контекста,
+      // поэтому читаем сервис только внутри try и считаем недоступность нормой.
       try {
+        const locale = ctxRef.ctx?.locale
+        if (!locale || typeof locale.setLocale !== 'function') return false
         if (!force && window.localStorage.getItem(AUTO_LOCALE_KEY)) return false
         if (state.settings.autoLocale === false) return false
         const snapshot = typeof locale.getSnapshot === 'function' ? locale.getSnapshot() : typeof locale.getLocale === 'function' ? locale.getLocale() : null
@@ -1461,7 +1464,8 @@ window.__ModuleLoader__.load({
         locale.setLocale('ru')
         window.localStorage.setItem(AUTO_LOCALE_KEY, 'done')
         return true
-      } catch {
+      } catch (error) {
+        console.warn('[market-ru] locale service unavailable:', error?.message ?? error)
         return false
       }
     }
