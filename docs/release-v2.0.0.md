@@ -58,3 +58,5 @@
 **Разработчик:** [@Aeroflot2021](https://github.com/Aeroflot2021)
 
 Спасибо всем, кто использует DSH Market RU! ❤️
+
+<!-- refresh -->
