@@ -8,7 +8,7 @@
 
 Не открывайте публичный issue. Напишите на `security@aeroflot.dev`
 или в приватный Security Advisory репозитория:
-<https://github.com/Aeroflot2021/dsh-market-ru/security/advisories/new>
+<https://github.com/Sonnet360/dsh-market-ru/security/advisories/new>
 
 В сообщении укажите версию плагина, DSH, шаги воспроизведения и предполагаемое влияние.
 

@@ -1106,8 +1106,8 @@ window.__ModuleLoader__.load({
 
       wrap.append(el('div', { class: 'mr-card' },
         el('div', { class: 'mr-card-title', text: 'Ссылки' }),
-        el('div', { class: 'mr-card-hint' }, 'Репозиторий: ', el('a', { href: 'https://github.com/Aeroflot2021/dsh-market-ru', target: '_blank', rel: 'noreferrer noopener', text: 'github.com/Aeroflot2021/dsh-market-ru', style: { color: 'var(--mr-accent-ink)' } })),
-        el('div', { class: 'mr-card-hint', style: { marginTop: '4px' } }, 'Ошибки и идеи: ', el('a', { href: 'https://github.com/Aeroflot2021/dsh-market-ru/issues', target: '_blank', rel: 'noreferrer noopener', text: 'issues', style: { color: 'var(--mr-accent-ink)' } }))))
+        el('div', { class: 'mr-card-hint' }, 'Репозиторий: ', el('a', { href: 'https://github.com/Sonnet360/dsh-market-ru', target: '_blank', rel: 'noreferrer noopener', text: 'github.com/Sonnet360/dsh-market-ru', style: { color: 'var(--mr-accent-ink)' } })),
+        el('div', { class: 'mr-card-hint', style: { marginTop: '4px' } }, 'Ошибки и идеи: ', el('a', { href: 'https://github.com/Sonnet360/dsh-market-ru/issues', target: '_blank', rel: 'noreferrer noopener', text: 'issues', style: { color: 'var(--mr-accent-ink)' } }))))
 
       // Асинхронное наполнение
       request(API.stats).then(({ ok, body }) => {
@@ -1131,7 +1131,7 @@ window.__ModuleLoader__.load({
       }
       if (body.updateAvailable) {
         line.replaceChildren(`Доступна новая версия ${body.latest?.tag ?? ''} (у тебя v${body.current}). `,
-          el('a', { href: body.latest?.url ?? 'https://github.com/Aeroflot2021/dsh-market-ru/releases', target: '_blank', rel: 'noreferrer noopener', text: 'Открыть релиз', style: { color: 'var(--mr-accent-ink)' } }))
+          el('a', { href: body.latest?.url ?? 'https://github.com/Sonnet360/dsh-market-ru/releases', target: '_blank', rel: 'noreferrer noopener', text: 'Открыть релиз', style: { color: 'var(--mr-accent-ink)' } }))
       } else if (body.latest?.tag) {
         line.textContent = `Установлена последняя версия v${body.current}.`
       } else {

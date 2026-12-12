@@ -4,7 +4,7 @@
 
 ## Как сообщить о проблеме
 
-Откройте [issue](https://github.com/Aeroflot2021/dsh-market-ru/issues/new/choose) и выберите шаблон.
+Откройте [issue](https://github.com/Sonnet360/dsh-market-ru/issues/new/choose) и выберите шаблон.
 Приложите:
 
 - версию DSH и Plugin Market (`dshmarket`),

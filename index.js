@@ -60,7 +60,7 @@ const VERSION = (() => {
     return '0.0.0'
   }
 })()
-const REPO_SLUG = 'Aeroflot2021/dsh-market-ru'
+const REPO_SLUG = 'Sonnet360/dsh-market-ru'
 
 let bundled = null
 let bundledStamp = 0

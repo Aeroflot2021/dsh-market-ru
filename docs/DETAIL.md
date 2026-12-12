@@ -101,7 +101,7 @@ file, version }`: текущие настройки, подписи и подс�
   `{ available: false, reason: "no-github-repo" }` без ошибки.
 - **`/market-ru/releases`** читает `CHANGELOG.md` из установленного бандла
   (кэш 60 секунд). **`/market-ru/update-check`** ходит в
-  `api.github.com/repos/Aeroflot2021/dsh-market-ru/releases/latest` (таймаут 10 с,
+  `api.github.com/repos/Sonnet360/dsh-market-ru/releases/latest` (таймаут 10 с,
   кэш 30 минут).
 
 Клиент дополнительно обращается к самому рынку: `GET /dsh-market/registry`,

@@ -55,7 +55,7 @@
 ---
 
 **Версия:** 2.0.0
-**Разработчик:** [@Aeroflot2021](https://github.com/Aeroflot2021)
+**Разработчик:** [@Sonnet360](https://github.com/Sonnet360)
 
 Спасибо всем, кто использует DSH Market RU! ❤️
 

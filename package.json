@@ -9,15 +9,15 @@
   "license": "MIT",
   "author": {
     "name": "Aeroflot",
-    "url": "https://github.com/Aeroflot2021"
+    "url": "https://github.com/Sonnet360"
   },
-  "homepage": "https://github.com/Aeroflot2021/dsh-market-ru#readme",
+  "homepage": "https://github.com/Sonnet360/dsh-market-ru#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Aeroflot2021/dsh-market-ru.git"
+    "url": "git+https://github.com/Sonnet360/dsh-market-ru.git"
   },
   "bugs": {
-    "url": "https://github.com/Aeroflot2021/dsh-market-ru/issues"
+    "url": "https://github.com/Sonnet360/dsh-market-ru/issues"
   },
   "keywords": [
     "dsh",

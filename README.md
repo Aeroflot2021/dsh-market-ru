@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aeroflot2021/dsh-market-ru/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Aeroflot2021/dsh-market-ru?style=flat-square&color=D97757"></a>
-  <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/Aeroflot2021/dsh-market-ru?style=flat-square&color=6A9B7B"></a>
-  <a href="https://github.com/Aeroflot2021/dsh-market-ru/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/Aeroflot2021/dsh-market-ru?style=flat-square&color=C9A227"></a>
-  <a href="https://github.com/Aeroflot2021/dsh-market-ru/issues"><img alt="issues" src="https://img.shields.io/github/issues/Aeroflot2021/dsh-market-ru?style=flat-square&color=B5534B"></a>
+  <a href="https://github.com/Sonnet360/dsh-market-ru/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Sonnet360/dsh-market-ru?style=flat-square&color=D97757"></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/Sonnet360/dsh-market-ru?style=flat-square&color=6A9B7B"></a>
+  <a href="https://github.com/Sonnet360/dsh-market-ru/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/Sonnet360/dsh-market-ru?style=flat-square&color=C9A227"></a>
+  <a href="https://github.com/Sonnet360/dsh-market-ru/issues"><img alt="issues" src="https://img.shields.io/github/issues/Sonnet360/dsh-market-ru?style=flat-square&color=B5534B"></a>
   <img alt="dsh" src="https://img.shields.io/badge/DSH-plugin-3D3929?style=flat-square">
   <img alt="market" src="https://img.shields.io/badge/dshmarket-%E2%89%A5%201.87-3D3929?style=flat-square">
   <img alt="dictionary" src="https://img.shields.io/badge/%D1%81%D0%BB%D0%BE%D0%B2%D0%B0%D1%80%D1%8C-15%20000%20%D1%84%D1%80%D0%B0%D0%B7-D97757?style=flat-square">
@@ -43,13 +43,13 @@
 
 ```bash
 # стандартный способ — через Marketplace DSH
-dsh plugin --profile desktop add github:Aeroflot2021/dsh-market-ru
+dsh plugin --profile desktop add github:Sonnet360/dsh-market-ru
 ```
 
 Или из папки:
 
 ```bash
-git clone https://github.com/Aeroflot2021/dsh-market-ru
+git clone https://github.com/Sonnet360/dsh-market-ru
 dsh plugin --profile desktop add file:C:\путь\dsh-market-ru
 ```
 
