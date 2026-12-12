@@ -10,6 +10,10 @@
  * knows from the host dictionary, and asks the host to translate the rest in
  * the background (results land on the next market open).
  *
+ * What exactly gets translated is chosen in the little «RU» button in the
+ * bottom-left corner: descriptions, categories, capability lines, UI strings,
+ * plugin names, plus the translation engine (Google or a custom LLM).
+ *
  * Covered responses:
  *   /dsh-market/registry    - catalog cards, categories and capability red lines
  *   /dsh-market/installed   - descriptions of installed plugins
@@ -20,9 +24,22 @@ window.__ModuleLoader__.load({
   id: 'dsh-market-ru',
   factory() {
     const CACHE_URL = '/market-ru/cache'
+    const SETTINGS_URL = '/market-ru/settings'
+    const STATS_URL = '/market-ru/stats'
     const TRANSLATE_URL = '/market-ru/translate'
     const BATCH_SIZE = 20
     const AUTO_LOCALE_KEY = 'dsh-market-ru:auto-locale-v1'
+
+    const FALLBACK_SETTINGS = {
+      descriptions: true,
+      categories: true,
+      capabilities: true,
+      ui: true,
+      names: false,
+      autoTranslate: true,
+      polish: true,
+      engine: 'google',
+    }
 
     return {
       inject: [],
@@ -31,6 +48,10 @@ window.__ModuleLoader__.load({
         const pending = new Set()
         let pumping = false
         let cacheLoaded = false
+        let settings = { ...FALLBACK_SETTINGS }
+        let labels = {}
+        let hints = {}
+        let engines = {}
 
         const originalFetch = typeof window !== 'undefined' ? window.fetch : null
         if (!originalFetch) return
@@ -45,7 +66,12 @@ window.__ModuleLoader__.load({
                 if (typeof target === 'string' && target.trim()) cache.set(source, target)
               }
             }
+            if (data && data.settings) settings = { ...FALLBACK_SETTINGS, ...data.settings }
+            if (data && data.labels) labels = data.labels
+            if (data && data.hints) hints = data.hints
+            if (data && data.engines) engines = data.engines
             cacheLoaded = true
+            ensureLauncher()
           })
           .catch(() => {
             cacheLoaded = true
@@ -82,6 +108,7 @@ window.__ModuleLoader__.load({
 
         const queue = (text) => {
           if (!text || cache.has(text) || pending.has(text)) return
+          if (!settings.autoTranslate) return
           pending.add(text)
         }
 
@@ -94,13 +121,36 @@ window.__ModuleLoader__.load({
         }
 
         const translateEntry = (entry) => {
-          const description = entry && entry.description
-          if (!description || typeof description !== 'object') return
-          const translated = localize(description.en)
-          if (translated) description.en = translated
+          if (!entry || typeof entry !== 'object') return
+          if (settings.descriptions) {
+            const description = entry.description
+            if (description && typeof description === 'object') {
+              const translated = localize(description.en)
+              if (translated) description.en = translated
+            }
+          }
+          if (settings.names) {
+            for (const key of ['title', 'displayName']) {
+              if (typeof entry[key] === 'string') {
+                const translated = localize(entry[key])
+                if (translated) entry[key] = translated
+              }
+            }
+          }
+          if (settings.capabilities) {
+            if (Array.isArray(entry.capabilityRedLines)) {
+              entry.capabilityRedLines = entry.capabilityRedLines.map((line) => localize(line) ?? line)
+            }
+            if (Array.isArray(entry.capabilities)) {
+              entry.capabilities = entry.capabilities.map((line) =>
+                typeof line === 'string' ? localize(line) ?? line : line,
+              )
+            }
+          }
         }
 
         const translateCategories = (categories) => {
+          if (!settings.categories) return
           if (!categories || typeof categories !== 'object') return
           for (const label of Object.values(categories)) {
             if (!label || typeof label !== 'object' || typeof label.en !== 'string') continue
@@ -121,18 +171,18 @@ window.__ModuleLoader__.load({
 
         const translateInstalled = (payload) => {
           if (!payload || typeof payload !== 'object') return payload
-          const descriptions = payload.descriptions
-          if (descriptions && typeof descriptions === 'object') {
-            for (const [name, source] of Object.entries(descriptions)) {
-              const translated = localize(source)
-              if (translated) descriptions[name] = translated
+          if (settings.descriptions) {
+            const descriptions = payload.descriptions
+            if (descriptions && typeof descriptions === 'object') {
+              for (const [name, source] of Object.entries(descriptions)) {
+                const translated = localize(source)
+                if (translated) descriptions[name] = translated
+              }
             }
           }
           const bundles = payload.bundles
           if (bundles && typeof bundles === 'object' && !Array.isArray(bundles)) {
-            for (const value of Object.values(bundles)) {
-              if (value && typeof value === 'object') translateEntry(value)
-            }
+            for (const value of Object.values(bundles)) translateEntry(value)
           }
           return payload
         }
@@ -208,7 +258,195 @@ window.__ModuleLoader__.load({
           }
         })
 
+        // --- окно настроек ---------------------------------------------------
+
+        const styleId = 'dsh-market-ru-style'
+        const ensureStyles = () => {
+          if (document.getElementById(styleId)) return
+          const style = document.createElement('style')
+          style.id = styleId
+          style.textContent = [
+            '.mr-launcher{position:fixed;left:14px;bottom:14px;z-index:9000;display:flex;align-items:center;gap:6px;',
+            'padding:7px 11px;border-radius:999px;border:1px solid rgba(148,163,184,.35);cursor:pointer;',
+            'background:rgba(15,23,42,.86);color:#e2e8f0;font:600 12px/1 system-ui,sans-serif;backdrop-filter:blur(6px)}',
+            '.mr-launcher:hover{border-color:#8b5cf6;color:#fff}',
+            '.mr-modal-backdrop{position:fixed;inset:0;z-index:9500;background:rgba(2,6,23,.55);display:flex;align-items:center;justify-content:center}',
+            '.mr-modal{width:min(560px,92vw);max-height:86vh;overflow:auto;border-radius:14px;padding:18px 20px;',
+            'background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);',
+            'box-shadow:0 24px 64px rgba(0,0,0,.55);font:13px/1.45 system-ui,sans-serif}',
+            '.mr-modal h2{margin:0 0 4px;font-size:16px}',
+            '.mr-modal p.mr-sub{margin:0 0 14px;color:#94a3b8;font-size:12px}',
+            '.mr-row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(148,163,184,.14)}',
+            '.mr-row input{margin-top:2px;accent-color:#8b5cf6}',
+            '.mr-row b{display:block;font-weight:600}',
+            '.mr-row span{color:#94a3b8;font-size:12px}',
+            '.mr-select{padding:6px 8px;border-radius:8px;border:1px solid rgba(148,163,184,.35);background:#1e293b;color:#e2e8f0;font:12px system-ui,sans-serif;max-width:320px}',
+            '.mr-actions{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}',
+            '.mr-btn{padding:7px 13px;border-radius:8px;border:1px solid rgba(148,163,184,.35);background:#1e293b;color:#e2e8f0;cursor:pointer;font:600 12px system-ui,sans-serif}',
+            '.mr-btn-primary{background:#7c3aed;border-color:#7c3aed;color:#fff}',
+            '.mr-btn:hover{filter:brightness(1.12)}',
+            '.mr-meta{color:#94a3b8;font-size:11px;margin-left:auto}',
+            '.mr-note{margin-top:10px;color:#94a3b8;font-size:11px;line-height:1.5}',
+          ].join('')
+          document.head.appendChild(style)
+        }
+
+        let launcher = null
+        const ensureLauncher = () => {
+          if (launcher || typeof document === 'undefined' || !document.body) return
+          ensureStyles()
+          launcher = document.createElement('button')
+          launcher.className = 'mr-launcher'
+          launcher.type = 'button'
+          launcher.title = 'Русификация рынка плагинов — выбрать, что переводить'
+          launcher.textContent = 'RU'
+          launcher.addEventListener('click', () => void openSettings())
+          document.body.appendChild(launcher)
+        }
+
+        const row = (key, checked) => {
+          const wrap = document.createElement('label')
+          wrap.className = 'mr-row'
+          const input = document.createElement('input')
+          input.type = 'checkbox'
+          input.checked = Boolean(checked)
+          input.dataset.key = key
+          const text = document.createElement('div')
+          const title = document.createElement('b')
+          title.textContent = labels[key] || key
+          const hint = document.createElement('span')
+          hint.textContent = hints[key] || ''
+          text.append(title, hint)
+          wrap.append(input, text)
+          return wrap
+        }
+
+        const engineRow = (current) => {
+          const wrap = document.createElement('label')
+          wrap.className = 'mr-row'
+          const select = document.createElement('select')
+          select.className = 'mr-select'
+          select.dataset.key = 'engine'
+          const options = Object.keys(engines).length
+            ? engines
+            : { google: 'Google Translate', llm: 'Своя модель (OpenAI-совместимый API)' }
+          for (const [value, label] of Object.entries(options)) {
+            const option = document.createElement('option')
+            option.value = value
+            option.textContent = label
+            if ((current.engine || 'google') === value) option.selected = true
+            select.append(option)
+          }
+          const text = document.createElement('div')
+          const title = document.createElement('b')
+          title.textContent = labels.engine || 'Движок перевода'
+          const hint = document.createElement('span')
+          hint.textContent = hints.engine || ''
+          text.append(title, hint)
+          wrap.append(select, text)
+          return wrap
+        }
+
+        const openSettings = async () => {
+          ensureStyles()
+          let data = null
+          let stats = null
+          try {
+            const [settingsResponse, statsResponse] = await Promise.all([
+              nativeFetch(SETTINGS_URL),
+              nativeFetch(STATS_URL),
+            ])
+            if (settingsResponse.ok) data = await settingsResponse.json()
+            if (statsResponse.ok) stats = await statsResponse.json()
+          } catch {
+            data = null
+          }
+          const current = (data && data.settings) || settings
+          if (data && data.labels) labels = data.labels
+          if (data && data.hints) hints = data.hints
+          if (data && data.engines) engines = data.engines
+
+          const backdrop = document.createElement('div')
+          backdrop.className = 'mr-modal-backdrop'
+          const modal = document.createElement('div')
+          modal.className = 'mr-modal'
+
+          const heading = document.createElement('h2')
+          heading.textContent = 'Русификация Plugin Market'
+          const sub = document.createElement('p')
+          sub.className = 'mr-sub'
+          sub.textContent =
+            'По умолчанию переводится всё. Снимите галочку с того, что хотите видеть по-английски.'
+
+          modal.append(heading, sub)
+          for (const key of Object.keys(FALLBACK_SETTINGS)) {
+            if (key === 'engine') continue
+            modal.append(row(key, current[key]))
+          }
+          modal.append(engineRow(current))
+
+          const actions = document.createElement('div')
+          actions.className = 'mr-actions'
+          const save = document.createElement('button')
+          save.className = 'mr-btn mr-btn-primary'
+          save.textContent = 'Сохранить и применить'
+          const cancel = document.createElement('button')
+          cancel.className = 'mr-btn'
+          cancel.textContent = 'Закрыть'
+          const meta = document.createElement('span')
+          meta.className = 'mr-meta'
+          if (stats) meta.textContent = `словарь: ${stats.bundled} фраз, выучено: ${stats.learned}`
+          actions.append(save, cancel, meta)
+
+          const note = document.createElement('div')
+          note.className = 'mr-note'
+          note.textContent =
+            'Иконки и картинки плагинов — это файлы, а не текст: они не переводятся. ' +
+            'Если выключить «Технические метки», в карточках останутся английские строки ' +
+            'про доступ к файлам и сети. Для «своей модели» задайте MARKET_RU_LLM_BASE_URL, ' +
+            'MARKET_RU_LLM_API_KEY и MARKET_RU_LLM_MODEL — подойдёт локальный шлюз GigaChat.'
+
+          modal.append(actions, note)
+          backdrop.append(modal)
+          document.body.append(backdrop)
+
+          const close = () => backdrop.remove()
+          cancel.addEventListener('click', close)
+          backdrop.addEventListener('click', (event) => {
+            if (event.target === backdrop) close()
+          })
+          save.addEventListener('click', async () => {
+            const patch = {}
+            for (const input of modal.querySelectorAll('input[data-key]')) {
+              patch[input.dataset.key] = input.checked
+            }
+            const picked = modal.querySelector('select[data-key="engine"]')
+            if (picked) patch.engine = picked.value
+            save.disabled = true
+            try {
+              const response = await nativeFetch(SETTINGS_URL, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(patch),
+              })
+              if (response.ok) {
+                settings = { ...settings, ...patch }
+                close()
+                location.reload()
+                return
+              }
+            } catch {
+              /* оставляем окно открытым */
+            }
+            save.disabled = false
+            meta.textContent = 'не удалось сохранить настройки'
+          })
+        }
+
         switchLocaleOnce()
+        if (typeof document !== 'undefined' && document.readyState !== 'loading') ensureLauncher()
+        else if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', ensureLauncher)
+        void disposePatch
       },
     }
   },

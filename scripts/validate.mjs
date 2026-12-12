@@ -26,4 +26,6 @@ for (const locale of ['en', 'ru']) {
 
 await stat('docs/DETAIL.md')
 await stat('assets/icon-512.png')
+await stat('lib/ru.mjs')
+await stat('lib/settings.mjs')
 console.log('OK: v' + pkg.version + ', dictionary entries:', entries.length)

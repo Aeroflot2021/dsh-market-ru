@@ -6,7 +6,10 @@
  * replacing `description.en` is enough for every non-Chinese UI locale).
  *
  * Routes:
- *   GET  /market-ru/cache      -> merged dictionary { descriptions: {en: ru} }
+ *   GET  /market-ru/cache      -> { descriptions, settings, labels, hints }
+ *   GET  /market-ru/settings   -> { settings, labels, hints, defaults, file }
+ *   POST /market-ru/settings   -> patch -> saved settings
+ *   GET  /market-ru/stats      -> counters for the settings dialog
  *   POST /market-ru/translate  -> { texts: [en, ...] } -> { items: [{src, dst}] }
  *
  * The shipped data.json holds the pre-translated catalog; anything the user
@@ -16,21 +19,13 @@ import { readFile, writeFile, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { homedir } from 'node:os'
 import { gzipSync } from 'node:zlib'
+import { translateSmart, polish } from './lib/ru.mjs'
+import { DEFAULTS, ENGINES, HINTS, LABELS, SETTINGS_FILE, llmConfigured, loadSettings, saveSettings, profileDir } from './lib/settings.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BUNDLED_DATA = join(here, 'data', 'dictionary.json')
 const BUNDLED_GZ = join(here, 'data', 'dictionary.json.gz')
-const GOOGLE_ENDPOINT =
-  'https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=ru&q='
-
-function profileDir() {
-  if (process.env.DSH_PROFILE_DIR) return process.env.DSH_PROFILE_DIR
-  const profile = process.env.DSH_PROFILE || 'desktop'
-  return join(homedir(), '.dsh', 'profiles', profile)
-}
-
 const CACHE_FILE = join(profileDir(), 'market-ru-cache.json')
 
 let bundled = null
@@ -82,25 +77,6 @@ function scheduleSave() {
   }, 2000)
 }
 
-async function translateOne(text) {
-  const url = GOOGLE_ENDPOINT + encodeURIComponent(text)
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
-      if (!response.ok) throw new Error('HTTP ' + response.status)
-      const json = await response.json()
-      const pieces = Array.isArray(json) ? json.flat(3) : []
-      const out = pieces.filter((item) => typeof item === 'string').join('').trim()
-      if (out) return out
-      throw new Error('empty')
-    } catch (error) {
-      if (attempt === 3) return null
-      await new Promise((resolve) => setTimeout(resolve, 300 * attempt))
-    }
-  }
-  return null
-}
-
 function sendJson(response, status, payload, request) {
   let body = Buffer.from(JSON.stringify(payload), 'utf8')
   const headers = {
@@ -128,6 +104,15 @@ async function readBody(request, limit = 512 * 1024) {
   return Buffer.concat(chunks).toString('utf8')
 }
 
+const settingsPayload = (settings) => ({
+  settings,
+  labels: LABELS,
+  hints: HINTS,
+  defaults: DEFAULTS,
+  engines: ENGINES,
+  file: SETTINGS_FILE,
+})
+
 export const name = 'market-ru'
 
 export const inject = ['webServer']
@@ -142,8 +127,8 @@ export function apply(ctx) {
         return
       }
       try {
-        const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
-        sendJson(response, 200, { descriptions: { ...base, ...mine.descriptions } }, request)
+        const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
+        sendJson(response, 200, { descriptions: { ...base, ...mine.descriptions }, ...settingsPayload(settings) }, request)
       } catch (error) {
         sendJson(response, 500, { error: String(error?.message ?? error) }, request)
       }
@@ -151,6 +136,55 @@ export function apply(ctx) {
   })
 
   ctx.effect(() => cacheRoute)
+
+  const settingsRoute = ctx.webServer.register({
+    kind: 'exact',
+    path: '/market-ru/settings',
+    handler: async (request, response) => {
+      try {
+        if (request.method === 'GET') {
+          sendJson(response, 200, settingsPayload(await loadSettings()), request)
+          return
+        }
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        const patch = JSON.parse((await readBody(request)) || '{}')
+        const saved = await saveSettings(patch)
+        sendJson(response, 200, settingsPayload(saved), request)
+      } catch (error) {
+        sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+      }
+    },
+  })
+
+  ctx.effect(() => settingsRoute)
+
+  const statsRoute = ctx.webServer.register({
+    kind: 'exact',
+    path: '/market-ru/stats',
+    handler: async (request, response) => {
+      try {
+        const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
+        sendJson(
+          response,
+          200,
+          {
+            bundled: Object.keys(base).length,
+            learned: Object.keys(mine.descriptions).length,
+            settingsFile: SETTINGS_FILE,
+            llmConfigured: llmConfigured(),
+          },
+          request,
+        )
+      } catch (error) {
+        sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+      }
+    },
+  })
+
+  ctx.effect(() => statsRoute)
 
   const translateRoute = ctx.webServer.register({
     kind: 'exact',
@@ -165,15 +199,20 @@ export function apply(ctx) {
         const texts = Array.isArray(payload?.texts)
           ? payload.texts.filter((text) => typeof text === 'string' && text.trim()).slice(0, 40)
           : []
+        const settings = await loadSettings()
         const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
         const items = []
         for (const src of texts) {
           const known = mine.descriptions[src] ?? base[src]
           if (known) {
-            items.push({ src, dst: known })
+            items.push({ src, dst: settings.polish ? polish(known) : known })
             continue
           }
-          const dst = await translateOne(src)
+          if (!settings.autoTranslate) {
+            items.push({ src, dst: null, skipped: true })
+            continue
+          }
+          const dst = await translateSmart(src, { polishOutput: settings.polish, engine: settings.engine })
           if (dst) {
             mine.descriptions[src] = dst
             scheduleSave()
