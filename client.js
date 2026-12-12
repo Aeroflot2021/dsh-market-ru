@@ -1467,8 +1467,20 @@ window.__ModuleLoader__.load({
     }
 
     const marketButton = () => {
-      const buttons = [...document.querySelectorAll('nav button, nav a[role="button"]')]
-      return buttons.find((button) => /плагин|plugin|插件/i.test(button.textContent ?? ''))
+      const labelled = [...document.querySelectorAll('nav button, nav a[role="button"], nav a, nav [role="button"]')]
+      const inNav = labelled.find((button) => /плагин|plugin|插件/i.test(button.textContent ?? ''))
+      if (inNav) return inNav
+      // Сайдбар в разных сборках бывает <nav>, <aside> или обычным div без ролей,
+      // поэтому ищем по тексту среди всех интерактивных элементов левой колонки.
+      const all = [...document.querySelectorAll('button, a, [role="button"], [role="link"]')]
+      return (
+        all.find((node) => {
+          const text = node.textContent ?? ''
+          if (!/плагин|plugin|插件/i.test(text)) return false
+          const rect = node.getBoundingClientRect()
+          return rect.width > 0 && rect.height > 0 && rect.left < 420
+        }) ?? null
+      )
     }
 
     // Строка навигации целиком: у кнопки «Плагины» это div.panelEntry, внутри
@@ -1593,6 +1605,37 @@ window.__ModuleLoader__.load({
       document.querySelectorAll('.mr-fab-stack, .mr-fab').forEach((node) => node.remove())
     }
 
+    // Гарантированная кнопка «Русификация» на случай, если строку в сайдбаре
+    // найти не удалось (другая разметка, другой сайдбар). Прячется, как только
+    // строка появилась.
+    const ensureFab = () => {
+      if (document.querySelector('[data-market-ru]')) return
+      let fab = document.querySelector('[data-market-ru-fab]')
+      if (!fab) {
+        fab = document.createElement('button')
+        fab.type = 'button'
+        fab.className = 'mr-fab'
+        fab.setAttribute('data-market-ru-fab', '1')
+        fab.setAttribute('title', 'Русификация и настройки')
+        fab.setAttribute('aria-label', 'Русификация и настройки')
+        fab.style.cssText = [
+          'position:fixed', 'left:14px', 'bottom:18px', 'z-index:2147483000',
+          'display:flex', 'align-items:center', 'gap:8px',
+          'padding:10px 14px', 'border-radius:12px',
+          'background:#3B372E', 'color:#F5F1EA', 'border:1px solid #D97757',
+          'font:600 13px/1 system-ui, -apple-system, Segoe UI, sans-serif',
+          'cursor:pointer', 'box-shadow:0 8px 24px rgba(0,0,0,.28)',
+        ].join(';')
+        fab.textContent = '⚙ Русификация'
+        fab.addEventListener('click', (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          openSettings('translate')
+        })
+        ;(document.body ?? document.documentElement).appendChild(fab)
+      }
+    }
+
     const installStyle = () => {
       if (document.querySelector('style[data-market-ru-css]')) return
       const style = document.createElement('style')
@@ -1650,12 +1693,19 @@ window.__ModuleLoader__.load({
         if (mounted) {
           mountSettingsEntry()
           clearStaleFallback()
+        } else {
+          // Строку в сайдбаре найти не удалось — гарантируем доступ к настройкам
+          // видимой кнопкой, иначе плагин выглядит «не установленным».
+          ensureFab()
         }
         // не чаще раза в секунду при отсутствии кнопки
       }
       mountEntry()
       mountSettingsEntry()
       clearStaleFallback()
+      setTimeout(() => {
+        if (!document.querySelector('[data-market-ru]')) ensureFab()
+      }, 2500)
       observer = new MutationObserver(() => {
         if (disposed) return
         if (!document.querySelector('[data-market-ru]')) mountEntry()
