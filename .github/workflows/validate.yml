@@ -17,6 +17,8 @@ jobs:
         run: |
           node --check index.js
           node --check client.js
+          node --check lib/ru.mjs
+          node --check lib/settings.mjs
           node --check scripts/validate.mjs
       - name: Package and dictionary
         run: node scripts/validate.mjs
