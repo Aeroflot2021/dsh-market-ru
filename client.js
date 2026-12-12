@@ -1471,22 +1471,34 @@ window.__ModuleLoader__.load({
       const inNav = labelled.find((button) => /плагин|plugin|插件/i.test(button.textContent ?? ''))
       if (inNav) return inNav
       // Сайдбар в разных сборках бывает <nav>, <aside> или обычным div без ролей,
-      // поэтому ищем по тексту среди всех интерактивных элементов левой колонки.
-      const all = [...document.querySelectorAll('button, a, [role="button"], [role="link"]')]
-      return (
-        all.find((node) => {
-          const text = node.textContent ?? ''
-          if (!/плагин|plugin|插件/i.test(text)) return false
-          const rect = node.getBoundingClientRect()
-          return rect.width > 0 && rect.height > 0 && rect.left < 420
-        }) ?? null
-      )
+      // а строки навигации — не всегда <button>/<a>: бывает div[tabindex] или li.
+      // Поэтому ищем листовой элемент с коротким текстом «Плагины» в левой колонке.
+      const all = [...document.querySelectorAll('a, button, li, div, span, [role="button"], [role="link"], [tabindex]')]
+      const visible = (node) => {
+        const rect = node.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && rect.left < 420 && rect.top >= 0
+      }
+      const leafLabel = all.find((node) => {
+        const text = (node.textContent ?? '').trim()
+        if (!/^(плагины|plugin market|плагин|plugins|插件)$/i.test(text)) return false
+        if (node.querySelectorAll('*').length > 4) return false
+        return visible(node)
+      })
+      if (leafLabel) {
+        // Поднимаемся до строки навигации: обычно это ближайший родитель с классом
+        // row/item/entry, иначе — сам родитель найденного узла.
+        return leafLabel.closest('[class*="row"], [class*="item"], [class*="entry"]') ?? leafLabel.parentElement ?? leafLabel
+      }
+      return null
     }
 
     // Строка навигации целиком: у кнопки «Плагины» это div.panelEntry, внутри
     // которого лежит сама кнопка. Клонировать надо строку, а не кнопку —
     // иначе «Русификация» встаёт вторым столбиком в той же строке.
     const navRowOf = (anchor) => {
+      // marketButton() может вернуть уже саму строку (div/li), если кнопку внутри
+      // найти не удалось — тогда клонировать нужно именно её.
+      if (anchor.matches('[class*="panelEntry"], [class*="panelRow"], [class*="row"], [class*="item"], [class*="entry"]')) return anchor
       const parent = anchor.parentElement
       if (parent) {
         // Строка обычно оборачивает кнопку: div.panelEntry > button.panelRow.
@@ -1703,9 +1715,12 @@ window.__ModuleLoader__.load({
       mountEntry()
       mountSettingsEntry()
       clearStaleFallback()
+      // Сразу показываем страховочную кнопку, не дожидаясь поиска сайдбара:
+      // так плагин гарантированно виден, даже если разметка незнакомая.
+      ensureFab()
       setTimeout(() => {
         if (!document.querySelector('[data-market-ru]')) ensureFab()
-      }, 2500)
+      }, 1200)
       observer = new MutationObserver(() => {
         if (disposed) return
         if (!document.querySelector('[data-market-ru]')) mountEntry()
@@ -1718,7 +1733,23 @@ window.__ModuleLoader__.load({
     return {
       inject: [],
       apply(ctx) {
-        init(ctx).catch((error) => console.error('[market-ru]', error))
+        init(ctx).catch((error) => {
+          console.error('[market-ru]', error)
+          // Видимая диагностика: если клиент упал, пользователь увидит причину,
+          // а не пустой сайдбар без объяснений.
+          try {
+            const box = document.createElement('div')
+            box.setAttribute('data-market-ru-error', '1')
+            box.style.cssText = [
+              'position:fixed', 'left:12px', 'bottom:12px', 'z-index:2147483600',
+              'max-width:560px', 'padding:10px 12px', 'border-radius:10px',
+              'background:#5b1a1a', 'color:#ffe9e9', 'border:1px solid #ff8a8a',
+              'font:12px/1.4 Consolas, monospace', 'white-space:pre-wrap',
+            ].join(';')
+            box.textContent = '[market-ru] ' + String(error?.stack ?? error).slice(0, 900)
+            ;(document.body ?? document.documentElement).appendChild(box)
+          } catch {}
+        })
       },
     }
   },
