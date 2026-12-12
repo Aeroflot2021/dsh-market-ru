@@ -711,8 +711,28 @@ window.__ModuleLoader__.load({
     const showOverlay = (node) => {
       closeOverlay()
       const previousFocus = document.activeElement
+      // Модалка живёт в собственном Shadow DOM: глобальные стили приложения
+      // (тёмная тема, фиолетовые акценты, сбросы кнопок и полей) до неё не
+      // достают, поэтому кремовая палитра Claude рендерится такой, какой
+      // задумана, а не «белой с фиолетовым».
+      const host = document.createElement('div')
+      host.setAttribute('data-market-ru-overlay', '1')
+      host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;'
+      const shadow = host.attachShadow({ mode: 'open' })
+      try {
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync(CSS)
+        shadow.adoptedStyleSheets = [sheet]
+      } catch {
+        const fallbackStyle = document.createElement('style')
+        fallbackStyle.textContent = CSS
+        shadow.appendChild(fallbackStyle)
+      }
+      // Внутри Shadow DOM :root не матчится, поэтому переменные палитры
+      // объявляет сам .mr-scope (селектор `:root, .mr-scope` в CSS).
       const scope = el('div', { class: `mr-scope${state.settings.animations ? '' : ' mr-noanim'}` }, node)
-      document.body.appendChild(scope)
+      shadow.appendChild(scope)
+      document.body.appendChild(host)
       // Начальный фокус внутрь диалога, чтобы Tab не уходил под затемнение.
       const focusable = scope.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
       focusable?.focus?.()
@@ -724,10 +744,10 @@ window.__ModuleLoader__.load({
       }
       window.addEventListener('keydown', onKey)
       state.view = {
-        node: scope,
+        node: host,
         close: () => {
           window.removeEventListener('keydown', onKey)
-          scope.remove()
+          host.remove()
           previousFocus?.focus?.()
         },
       }
@@ -1382,46 +1402,78 @@ window.__ModuleLoader__.load({
       return buttons.find((button) => /плагин|plugin|插件/i.test(button.textContent ?? ''))
     }
 
+    // Строка навигации целиком: у кнопки «Плагины» это div.panelEntry, внутри
+    // которого лежит сама кнопка. Клонировать надо строку, а не кнопку —
+    // иначе «Русификация» встаёт вторым столбиком в той же строке.
+    const navRowOf = (anchor) => {
+      const parent = anchor.parentElement
+      if (parent) {
+        // Строка обычно оборачивает кнопку: div.panelEntry > button.panelRow.
+        // Важно смотреть на РОДИТЕЛЯ, а не на сам anchor: у кнопки тоже есть
+        // класс panelRow, и closest() вернул бы её саму.
+        if (parent.matches('[class*="panelEntry"], [class*="panelRow"]')) return parent
+        const known = parent.closest('[class*="panelEntry"], [class*="panelRow"]')
+        if (known) return known
+      }
+      let node = parent ?? anchor
+      for (let depth = 0; depth < 4 && node?.parentElement; depth += 1) {
+        const container = node.parentElement
+        const interactive = container.querySelectorAll('button, a[href], a[role="button"]')
+        if (interactive.length === 1 && container.children.length <= 3) return container
+        node = container
+      }
+      return parent ?? anchor
+    }
+
     const mountEntry = () => {
       if (document.querySelector('[data-market-ru]')) return true
       const anchor = marketButton()
       if (!anchor) return false
-      const clone = anchor.cloneNode(true)
+      const row = navRowOf(anchor)
+      const clone = row.cloneNode(true)
       clone.setAttribute('data-market-ru', '1')
-      clone.removeAttribute('href')
-      clone.setAttribute('role', 'button')
-      clone.setAttribute('type', 'button')
-      clone.setAttribute('tabindex', '0')
-      clone.setAttribute('title', 'Русификация и поиск плагинов')
-      clone.setAttribute('aria-label', 'Русификация и поиск плагинов')
-      const svg = clone.querySelector('svg')
+      clone.removeAttribute('aria-current')
+      // Внутри клона чистим всё, что могло остаться от навигации: активные
+      // состояния, id, обработчики (клон их не переносит, но атрибуты — да).
+      clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'))
+      clone.querySelectorAll('[aria-current]').forEach((node) => node.removeAttribute('aria-current'))
+      const button = (clone.matches('button, a[role="button"]') ? clone : clone.querySelector('button, a[href], a[role="button"]')) ?? clone
+      button.removeAttribute('href')
+      button.setAttribute('role', 'button')
+      button.setAttribute('type', 'button')
+      button.setAttribute('tabindex', '0')
+      button.setAttribute('title', 'Русификация и поиск плагинов')
+      button.setAttribute('aria-label', 'Русификация и поиск плагинов')
+      const svg = button.querySelector('svg')
       const icon = svgIcon(18)
       if (svg) svg.replaceWith(icon)
-      else clone.prepend(icon)
-      const spans = [...clone.querySelectorAll('span')]
-      const label = spans.find((span) => span.textContent.trim().length > 0) ?? clone.querySelector('span')
-      if (label && label !== icon) label.textContent = 'Русификация'
+      else button.prepend(icon)
+      // Подпись берём у текстового узла строки (panelTitle), а не у глифа:
+      // глиф может быть как SVG, так и текстом, и трогать его нельзя.
+      const titleSpan = button.querySelector('[class*="panelTitle"], [class*="panelLabel"], [class*="panelText"]')
+      const textSpans = [...button.querySelectorAll('span')]
+        .filter((span) => span.textContent.trim().length > 0 && !span.closest('[class*="Glyph"], [class*="Icon"]'))
+      const label = titleSpan ?? textSpans[textSpans.length - 1] ?? null
+      if (label) label.textContent = 'Русификация'
       const activate = (event) => {
         event.preventDefault()
         event.stopPropagation()
         viewSettings('translate')
       }
-      clone.addEventListener('click', activate)
-      clone.addEventListener('keydown', (event) => {
+      button.addEventListener('click', activate)
+      button.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') activate(event)
       })
-      const parent = anchor.parentElement
-      if (parent) parent.insertBefore(clone, anchor.nextSibling)
-      else anchor.after(clone)
+      row.after(clone)
       return true
     }
 
-    const mountFallback = () => {
-      if (document.querySelector('.mr-fab-stack')) return
-      const stack = el('div', { class: 'mr-fab-stack mr-scope' },
-        el('button', { class: 'mr-fab', type: 'button', title: 'Русский поиск по плагинам', onclick: () => openSearch() }, svgIcon(15), el('span', { text: 'RU-поиск' })),
-        el('button', { class: 'mr-fab', type: 'button', title: 'Русификация и поиск: настройки', onclick: () => viewSettings('translate') }, el('span', { text: '⚙' }), el('span', { text: 'Русификация' })))
-      document.body.appendChild(stack)
+    // Плавающая кнопка в левом нижнем углу была запасным вариантом, когда
+    // строку навигации найти не удавалось. В маркете навигация есть всегда,
+    // поэтому кнопка только мешала — убираем её и заодно чистим то, что
+    // осталось от версий 1.x/2.0.x в уже открытом окне.
+    const clearStaleFallback = () => {
+      document.querySelectorAll('.mr-fab-stack, .mr-fab').forEach((node) => node.remove())
     }
 
     const installStyle = () => {
@@ -1451,7 +1503,7 @@ window.__ModuleLoader__.load({
       removeFetch()
       removeFetch = () => {}
       document.querySelector('[data-market-ru]')?.remove()
-      document.querySelector('.mr-fab-stack')?.remove()
+      clearStaleFallback()
       closeOverlay()
       document.querySelectorAll('.mr-panel, .mr-toast').forEach((node) => node.remove())
       document.querySelector('style[data-market-ru-css]')?.remove()
@@ -1477,11 +1529,11 @@ window.__ModuleLoader__.load({
       const tick = () => {
         if (disposed) return
         const mounted = mountEntry()
-        if (mounted) document.querySelector('.mr-fab-stack')?.remove()
-        else mountFallback()
+        if (mounted) clearStaleFallback()
         // не чаще раза в секунду при отсутствии кнопки
       }
-      if (!mountEntry()) mountFallback()
+      mountEntry()
+      clearStaleFallback()
       observer = new MutationObserver(() => {
         if (disposed) return
         if (!document.querySelector('[data-market-ru]')) mountEntry()
