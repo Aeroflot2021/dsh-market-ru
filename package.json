@@ -1,67 +1,69 @@
 {
-  "name": "dsh-market-ru",
-  "version": "3.0.0",
-  "description": "Russian localization for the DeepSeek Harness Plugin Market: catalog cards, Russian search, security badges and a full «Русификация» section inside the DSH settings window.",
-  "type": "module",
-  "scripts": {
-    "test": "node --test test/"
-  },
-  "license": "MIT",
-  "author": {
-    "name": "Aeroflot",
-    "url": "https://github.com/Sonnet360"
-  },
-  "homepage": "https://github.com/Sonnet360/dsh-market-ru#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Sonnet360/dsh-market-ru.git"
-  },
-  "bugs": {
-    "url": "https://github.com/Sonnet360/dsh-market-ru/issues"
-  },
-  "keywords": [
-    "dsh",
-    "dsh-plugin",
-    "dsh-bundle",
-    "plugin-market",
-    "russian",
-    "russian-localization",
-    "localization",
-    "translation",
-    "market",
-    "ru",
-    "settings"
-  ],
-  "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
-    "./locale/*.json": "./locale/*.json",
-    "./icon": "./assets/icon-512.png"
-  },
-  "files": [
-    "index.js",
-    "client.js",
-    "lib",
-    "data",
-    "cordis.patch.yml",
-    "locale/*.json",
-    "docs",
-    "assets",
-    "CHANGELOG.md",
-    "README.md",
-    "LICENSE"
-  ],
-  "engines": {
-    "node": ">=22"
-  },
-  "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    },
-    "client": {
-      "platform": "web",
-      "immediately": true,
-      "inject": []
-    }
-  }
+    "name":  "dsh-market-ru",
+    "version":  "3.0.1",
+    "description":  "Russian localization for the DeepSeek Harness Plugin Market: catalog cards, Russian search, security badges and a full «Русификация» section inside the DSH settings window.",
+    "type":  "module",
+    "scripts":  {
+                    "test":  "node --test test/"
+                },
+    "license":  "MIT",
+    "author":  {
+                   "name":  "Aeroflot",
+                   "url":  "https://github.com/Sonnet360"
+               },
+    "homepage":  "https://github.com/Sonnet360/dsh-market-ru#readme",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://github.com/Sonnet360/dsh-market-ru.git"
+                   },
+    "bugs":  {
+                 "url":  "https://github.com/Sonnet360/dsh-market-ru/issues"
+             },
+    "keywords":  [
+                     "dsh",
+                     "dsh-plugin",
+                     "dsh-bundle",
+                     "plugin-market",
+                     "russian",
+                     "russian-localization",
+                     "localization",
+                     "translation",
+                     "market",
+                     "ru",
+                     "settings"
+                 ],
+    "exports":  {
+                    ".":  "./index.js",
+                    "./client":  "./client.js",
+                    "./locale/*.json":  "./locale/*.json",
+                    "./icon":  "./assets/icon-512.png"
+                },
+    "files":  [
+                  "index.js",
+                  "client.js",
+                  "lib",
+                  "data",
+                  "cordis.patch.yml",
+                  "locale/*.json",
+                  "docs",
+                  "assets",
+                  "CHANGELOG.md",
+                  "README.md",
+                  "LICENSE"
+              ],
+    "engines":  {
+                    "node":  "\u003e=22"
+                },
+    "dsh":  {
+                "bundle":  {
+                               "patch":  "./cordis.patch.yml"
+                           },
+                "client":  {
+                               "platform":  "web",
+                               "immediately":  true,
+                               "inject":  [
+
+                                          ]
+                           }
+            }
 }

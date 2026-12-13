@@ -27,7 +27,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { polish, usage, chainFor, recordAttempt } from './lib/ru.mjs'
+import { polish, usage, chainFor, recordAttempt, maskText, unmaskText, isRussian } from './lib/ru.mjs'
 import {
   DEFAULTS,
   HINTS,
@@ -449,17 +449,22 @@ export function apply(ctx) {
         }
         try {
           const payload = await readJsonBody(request)
-          // Ключ кэша — полный исходный текст. Провайдеру отдаём обрезанную
-          // копию (у бесплатных API лимит на строку), но в ответе возвращаем
-          // полный src, иначе клиент не найдёт перевод в словаре.
-          const rawTexts = Array.isArray(payload?.texts)
-            ? payload.texts.filter((text) => typeof text === 'string' && text.trim())
-            : []
-          const uniqueTexts = [...new Set(rawTexts)].slice(0, 40)
+          // Два формата: { texts: [...] } (клиент v1–v3) и { items: [{ id, src, kind }] }
+          // (документированный контракт). Для items сохраняем id в ответе.
+          const itemsForm = Array.isArray(payload?.items)
+          const itemIds = itemsForm ? payload.items.map((item) => (item && typeof item === 'object' ? item.id ?? null : null)) : null
+          const rawTexts = itemsForm
+            ? payload.items.map((item) => (item && typeof item === 'object' ? item.src : item))
+            : Array.isArray(payload?.texts)
+              ? payload.texts
+              : []
+          const uniqueTexts = [...new Set(rawTexts.filter((text) => typeof text === 'string' && text.trim()))].slice(0, 40)
           const settings = await loadSettings()
           const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
           const items = []
           const pending = []
+          const from = payload?.from === 'ru' ? 'ru' : 'en'
+          const to = payload?.to === 'en' ? 'en' : 'ru'
           const resolveKnown = (src) =>
             Object.hasOwn(base, src) ? base[src] : Object.hasOwn(mine.descriptions, src) ? mine.descriptions[src] : undefined
           for (const src of uniqueTexts) {
@@ -468,32 +473,57 @@ export function apply(ctx) {
               items.push({ src, dst: settings.polish ? polish(known) : known, provider: 'cache' })
               continue
             }
+            // Уже русский текст не гоняем через перевод повторно — иначе портится
+            // грамматика и тратятся запросы к провайдерам.
+            if (from === 'en' && isRussian(src)) {
+              items.push({ src, dst: src, provider: 'source' })
+              continue
+            }
             if (!settings.autoTranslate || settings.enabled === false) {
               items.push({ src, dst: null, skipped: true })
               continue
             }
-            pending.push({ src, index: items.length, providerText: src.length > 4000 ? src.slice(0, 4000) : src })
+            // Слишком длинные строки режем и помечаем флагом, чтобы клиент мог
+            // показать «перевод неполный», а не выдавать обрубок за норму.
+            const source = src.length > 4000 ? src.slice(0, 4000) : src
+            pending.push({ src, index: items.length, mask: maskText(source), truncated: src.length > 4000 })
             items.push(null)
           }
           if (pending.length) {
             // Один пакетный запрос вместо N последовательных: в разы быстрее.
+            // Бренды и технические имена маскируются до перевода и возвращаются
+            // после — иначе Mermaid превращается в «русалок».
             const batch = await translateBatchWithChain(
-              pending.map((entry) => entry.providerText),
-              { chain: chainFor(settings), configs: settings.providers ?? {}, sl: 'en', tl: 'ru' },
+              pending.map((entry) => entry.mask.masked),
+              { chain: chainFor(settings), configs: settings.providers ?? {}, sl: from, tl: to },
             )
             pending.forEach((entry, position) => {
               const raw = batch.texts[position]
               const owner = batch.owners?.[position] ?? (raw ? batch.provider : null)
-              const value = raw ? (settings.polish ? polish(raw) : raw) : null
+              const restored = raw ? unmaskText(raw, entry.mask.tokens, entry.mask.prefix) : ''
+              const value = restored ? (settings.polish ? polish(restored) : restored) : null
               if (value) {
                 mine.descriptions[entry.src] = value
                 scheduleSave()
               }
               recordAttempt(owner ?? chainFor(settings)[0] ?? 'google', Boolean(value))
-              items[entry.index] = { src: entry.src, dst: value, failed: !value, provider: owner ?? undefined }
+              items[entry.index] = { src: entry.src, dst: value, failed: !value, provider: owner ?? undefined, truncated: entry.truncated || undefined }
             })
           }
-          sendJson(response, 200, { items, chain: chainFor(settings) }, request)
+          const result = itemsForm
+            ? {
+                items: items.map((item, index) => ({
+                  id: itemIds[index] ?? null,
+                  src: item?.src ?? uniqueTexts[index] ?? '',
+                  dst: item?.dst ?? null,
+                  failed: item?.failed ?? false,
+                  provider: item?.provider,
+                  truncated: item?.truncated,
+                })),
+                chain: chainFor(settings),
+              }
+            : { items, chain: chainFor(settings) }
+          sendJson(response, 200, result, request)
         } catch (error) {
           sendJson(response, 500, { error: String(error?.message ?? error) }, request)
         }

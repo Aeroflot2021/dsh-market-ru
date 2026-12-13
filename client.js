@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
       translate: '/market-ru/translate',
       engineTest: '/market-ru/engine-test',
       clearCache: '/market-ru/cache/clear',
+      usageReset: '/market-ru/usage/reset',
       searchData: '/market-ru/data/search.json',
       security: '/market-ru/security',
       changelog: '/market-ru/changelog',
@@ -494,7 +495,15 @@ window.__ModuleLoader__.load({
     }
 
     const saveSettings = async (patch) => {
-      const { ok, body } = await postJson(API.settings, patch)
+      let result
+      try {
+        result = await postJson(API.settings, patch)
+      } catch {
+        // Сеть отвалилась — важно вернуть false, чтобы тумблер откатился,
+        // а не остался в положении «включено» без сохранения на хосте.
+        return false
+      }
+      const { ok, body } = result
       if (ok && body?.settings) {
         state.settings = { ...state.settings, ...body.settings }
         state.meta = body
@@ -1409,12 +1418,19 @@ window.__ModuleLoader__.load({
           h(Row, { name: t('cache', 'profileDir'), last: true }, h('span', { className: 'mr-code' }, stats?.profileDir ?? '—'))))
     }
 
-    const StatsTab = ({ stats, t }) => {
+    const StatsTab = ({ stats, t, onRefresh }) => {
       const [busy, setBusy] = React.useState(false)
       const reset = async () => {
         setBusy(true)
-        await clearCache()
-        setBusy(false)
+        try {
+          // Сброс именно счётчиков: выученный словарь переводов должен остаться.
+          await postJson(API.usageReset, {})
+          if (typeof onRefresh === 'function') await onRefresh()
+        } catch {
+          // сетевую ошибку покажет общий обработчик тостов
+        } finally {
+          setBusy(false)
+        }
       }
       const byProvider = stats?.byProvider ?? {}
       const entries = Object.entries(byProvider)
@@ -1611,7 +1627,7 @@ window.__ModuleLoader__.load({
                 tab === 'search' ? h(SearchTab, { settings, setSetting, t }) : null,
                 tab === 'security' ? h(SecurityTab, { settings, meta, setSetting, t }) : null,
                 tab === 'cache' ? h(CacheTab, { stats, t }) : null,
-                tab === 'stats' ? h(StatsTab, { stats, t }) : null,
+                tab === 'stats' ? h(StatsTab, { stats, t, onRefresh: refreshStats }) : null,
                 tab === 'about' ? h(AboutTab, { stats, t }) : null)))
     }
 
@@ -1797,7 +1813,14 @@ window.__ModuleLoader__.load({
       ctxRef.ctx = ctx ?? null
       // Подписка на выгрузку ставится до первого await: если плагин выгрузят
       // во время загрузки данных, всё равно всё уберём.
-      if (typeof ctx?.on === 'function') ctx.on('dispose', teardown)
+      // Уборка при выгрузке плагина. Событие 'dispose' в Cordis не существует:
+      // очистку нужно регистрировать через ctx.effect (disposer-колбэк).
+      if (typeof ctx?.effect === 'function') {
+        ctx.effect(() => () => teardown(), 'market-ru: runtime')
+      } else if (typeof ctx?.on === 'function') {
+        // Совместимость со старыми сборками ядра, где событие было.
+        ctx.on('dispose', teardown)
+      }
       installStyle()
       removeFetch = installInterception()
       await loadHostData().catch(() => {})
