@@ -1,0 +1,377 @@
+{
+  "runs": [
+    {
+      "width": 460,
+      "theme": "light",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [
+        {
+          "cls": "mr-chain-name",
+          "over": 3,
+          "text": "OpenAI-совместимый endpoint с очень длинным названием",
+          "intentional": false,
+          "ellipsis": true
+        }
+      ],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 342
+      },
+      "counts": {
+        "textRects": 400,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 434
+        },
+        "dictColumns": "410px",
+        "searchHistory": {
+          "left": 25,
+          "right": 276,
+          "width": 251
+        }
+      }
+    },
+    {
+      "width": 520,
+      "theme": "light",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [
+        {
+          "cls": "mr-chain-name",
+          "over": 41,
+          "text": "OpenAI-совместимый endpoint с очень длинным названием",
+          "intentional": false,
+          "ellipsis": true
+        }
+      ],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 342
+      },
+      "counts": {
+        "textRects": 386,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 486
+        },
+        "dictColumns": "462px",
+        "searchHistory": {
+          "left": 29,
+          "right": 306,
+          "width": 277
+        }
+      }
+    },
+    {
+      "width": 640,
+      "theme": "light",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 342
+      },
+      "counts": {
+        "textRects": 396,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 590
+        },
+        "dictColumns": "275px 275px",
+        "searchHistory": {
+          "left": 41,
+          "right": 599,
+          "width": 558
+        }
+      }
+    },
+    {
+      "width": 900,
+      "theme": "light",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 343
+      },
+      "counts": {
+        "textRects": 380,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 730
+        },
+        "dictColumns": "345px 345px",
+        "searchHistory": {
+          "left": 101,
+          "right": 799,
+          "width": 698
+        }
+      }
+    },
+    {
+      "width": 460,
+      "theme": "dark",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [
+        {
+          "cls": "mr-chain-name",
+          "over": 3,
+          "text": "OpenAI-совместимый endpoint с очень длинным названием",
+          "intentional": false,
+          "ellipsis": true
+        }
+      ],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 342
+      },
+      "counts": {
+        "textRects": 400,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 434
+        },
+        "dictColumns": "410px",
+        "searchHistory": {
+          "left": 25,
+          "right": 276,
+          "width": 251
+        }
+      }
+    },
+    {
+      "width": 520,
+      "theme": "dark",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [
+        {
+          "cls": "mr-chain-name",
+          "over": 41,
+          "text": "OpenAI-совместимый endpoint с очень длинным названием",
+          "intentional": false,
+          "ellipsis": true
+        }
+      ],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 342
+      },
+      "counts": {
+        "textRects": 386,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 486
+        },
+        "dictColumns": "462px",
+        "searchHistory": {
+          "left": 29,
+          "right": 306,
+          "width": 277
+        }
+      }
+    },
+    {
+      "width": 640,
+      "theme": "dark",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 342
+      },
+      "counts": {
+        "textRects": 396,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 590
+        },
+        "dictColumns": "275px 275px",
+        "searchHistory": {
+          "left": 41,
+          "right": 599,
+          "width": 558
+        }
+      }
+    },
+    {
+      "width": 900,
+      "theme": "dark",
+      "pageOverflow": 0,
+      "overflowing": [],
+      "clippedIntentional": [],
+      "overlaps": [],
+      "contrast": {
+        "failures": [],
+        "disabledSkipped": 7,
+        "unparsed": 0,
+        "checked": 343
+      },
+      "counts": {
+        "textRects": 380,
+        "tabsScroll": {
+          "scrollWidth": 766,
+          "clientWidth": 730
+        },
+        "dictColumns": "345px 345px",
+        "searchHistory": {
+          "left": 101,
+          "right": 799,
+          "width": 698
+        }
+      }
+    }
+  ],
+  "modal": {
+    "light": {
+      "viewport": {
+        "w": 640,
+        "h": 900
+      },
+      "modalCoversViewport": true,
+      "card": {
+        "top": 90,
+        "bottom": 810,
+        "width": 560,
+        "height": 720
+      },
+      "cardMax80vh": true,
+      "headFixed": true,
+      "footFixed": true,
+      "bodyScrollable": true,
+      "bodyScroll": {
+        "scrollHeight": 659,
+        "clientHeight": 590
+      },
+      "cardWithinViewport": true
+    },
+    "dark": {
+      "viewport": {
+        "w": 640,
+        "h": 900
+      },
+      "modalCoversViewport": true,
+      "card": {
+        "top": 90,
+        "bottom": 810,
+        "width": 560,
+        "height": 720
+      },
+      "cardMax80vh": true,
+      "headFixed": true,
+      "footFixed": true,
+      "bodyScrollable": true,
+      "bodyScroll": {
+        "scrollHeight": 659,
+        "clientHeight": 590
+      },
+      "cardWithinViewport": true
+    }
+  },
+  "toast": {
+    "light": {
+      "found": true,
+      "rect": {
+        "left": 110,
+        "right": 530,
+        "top": 818.90625,
+        "bottom": 876,
+        "width": 420,
+        "height": 57.09375
+      },
+      "withinViewport": true
+    },
+    "dark": {
+      "found": true,
+      "rect": {
+        "left": 110,
+        "right": 530,
+        "top": 818.90625,
+        "bottom": 876,
+        "width": 420,
+        "height": 57.09375
+      },
+      "withinViewport": true
+    }
+  },
+  "focus": {
+    "focused": true,
+    "tag": "BUTTON",
+    "cls": "mr-tab",
+    "outlineStyle": "solid",
+    "outlineWidth": "2px",
+    "outlineColor": "rgb(198, 97, 63)",
+    "outlineOffset": "2px"
+  },
+  "themeIntegration": {
+    "lightDefault": {
+      "bg": "rgb(250, 249, 245)",
+      "text": "rgb(20, 20, 19)",
+      "themeAttr": null
+    },
+    "explicitDarkOnLightOs": {
+      "bg": "rgb(20, 19, 18)",
+      "text": "rgb(243, 241, 234)",
+      "themeAttr": "dark"
+    },
+    "explicitDarkRemoved": {
+      "bg": "rgb(250, 249, 245)",
+      "text": "rgb(20, 20, 19)",
+      "themeAttr": null
+    },
+    "darkOs": {
+      "bg": "rgb(20, 19, 18)",
+      "text": "rgb(243, 241, 234)",
+      "themeAttr": null
+    },
+    "explicitLightUnderDarkOs": {
+      "bg": "rgb(250, 249, 245)",
+      "text": "rgb(20, 20, 19)",
+      "themeAttr": "light"
+    },
+    "dshBodyAttributeOnLightOs": {
+      "bg": "rgb(20, 19, 18)",
+      "text": "rgb(243, 241, 234)",
+      "themeAttr": null
+    },
+    "dshBodyAttributeRemoved": {
+      "bg": "rgb(250, 249, 245)",
+      "text": "rgb(20, 20, 19)",
+      "themeAttr": null
+    }
+  },
+  "tokens": {
+    "missing": [],
+    "count": 33,
+    "bg": "rgb(250, 249, 245)",
+    "color": "rgb(20, 20, 19)"
+  },
+  "consoleMessages": []
+}

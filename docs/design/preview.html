@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH Market RU — design system preview</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  /* Только для preview: страница не является частью плагина. */
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: var(--mr-color-bg);
+    color: var(--mr-color-text);
+    font-family: var(--mr-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* В DSH .mr-page высотой 100% и скроллится внутри .mr-main.
+     В статическом preview показываем всю страницу целиком. */
+  .mr-page { height: auto; min-height: 100vh; }
+  .mr-main { overflow: visible; }
+
+  .demo-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mr-space-2);
+    padding-top: var(--mr-space-2);
+  }
+
+  .demo-toolbar .demo-spacer { flex: 1 1 24px; }
+
+  .demo-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mr-space-3);
+    min-width: 0;
+  }
+
+  .demo-section-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--mr-space-2);
+    margin: 0;
+    padding-top: var(--mr-space-2);
+    font-size: var(--mr-text-16);
+    font-weight: var(--mr-weight-semibold);
+    letter-spacing: var(--mr-tracking-tight);
+    line-height: var(--mr-leading-snug);
+    overflow-wrap: anywhere;
+  }
+
+  .demo-section-title .mr-hint { flex: 0 1 auto; }
+
+  /* Зарезервированное место под раскрытый дропдаун истории поиска:
+     так демонстрация открытого состояния не перекрывает текст. */
+  .demo-search-reserve { height: 218px; }
+
+  .demo-frame {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mr-space-2);
+    min-width: 0;
+    padding: var(--mr-space-3);
+    border: 1px dashed var(--mr-color-border);
+    border-radius: var(--mr-radius-md);
+    background: var(--mr-color-surface-2);
+  }
+
+  .demo-caption {
+    margin: 0;
+    color: var(--mr-color-text-muted);
+    font-size: var(--mr-text-11);
+    font-weight: var(--mr-weight-semibold);
+    letter-spacing: var(--mr-tracking-caps);
+    text-transform: uppercase;
+  }
+
+  .demo-nav-box {
+    display: flex;
+    overflow: hidden;
+    border: 1px solid var(--mr-color-border-soft);
+    border-radius: var(--mr-radius-md);
+    background: var(--mr-color-surface-2);
+  }
+
+  .demo-nav-box .mr-nav {
+    width: 190px;
+    max-height: 232px;
+  }
+
+  .demo-nav-main {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    overflow-wrap: anywhere;
+    padding: var(--mr-space-4);
+    color: var(--mr-color-text-muted);
+    font-size: var(--mr-text-12);
+  }
+
+  .demo-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--mr-space-3);
+    min-width: 0;
+  }
+
+  .demo-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mr-space-2);
+    min-width: 0;
+  }
+
+  .demo-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mr-space-2);
+    min-width: 0;
+  }
+
+  .mr-toast-region--demo {
+    position: static;
+    left: auto;
+    bottom: auto;
+    width: 100%;
+    align-items: stretch;
+    transform: none;
+  }
+
+  .mr-toast-region--demo .mr-toast { animation: none; }
+</style>
+</head>
+<body>
+<div class="mr-page" id="page">
+  <main class="mr-main">
+    <div class="mr-content">
+
+      <!-- ================================================================
+           Заголовок + переключатель темы (демонстрация тем, не компонент)
+           ================================================================ -->
+      <header class="mr-header">
+        <h1>DSH Market RU — библиотека компонентов</h1>
+        <p>Статическая демонстрация дизайн-системы плагина русификации Plugin Market.
+          Все восемь разделов настроек, панель поиска, состояния компонентов и обе темы.
+          Эстетика вдохновлена Claude Design System; это не официальный продукт Anthropic.</p>
+        <div class="demo-toolbar" role="group" aria-label="Тема оформления">
+          <button type="button" class="mr-btn mr-btn--sm" data-theme-set="light" aria-pressed="true">Светлая</button>
+          <button type="button" class="mr-btn mr-btn--sm" data-theme-set="dark" aria-pressed="false">Тёмная</button>
+          <button type="button" class="mr-btn mr-btn--sm" data-theme-set="system" aria-pressed="false">Системная</button>
+          <span class="demo-spacer"></span>
+          <span class="mr-badge mr-badge--accent"><span class="mr-risk-dot"></span>preview · v4</span>
+        </div>
+      </header>
+
+      <!-- ================================================================
+           Вкладки разделов (горизонтальный скролл, без наложения)
+           ================================================================ -->
+      <div class="mr-tabs" role="tablist" aria-label="Разделы настроек">
+        <button type="button" class="mr-tab" role="tab" aria-selected="true" data-goto="sec-general">Общие</button>
+        <button type="button" class="mr-tab" role="tab" aria-selected="false" data-goto="sec-translator">Переводчик</button>
+        <button type="button" class="mr-tab" role="tab" aria-selected="false" data-goto="sec-interface">Интерфейс</button>
+        <button type="button" class="mr-tab" role="tab" aria-selected="false" data-goto="sec-search">Поиск</button>
+        <button type="button" class="mr-tab" role="tab" aria-selected="false" data-goto="sec-security">Безопасность</button>
+        <button type="button" class="mr-tab" role="tab" aria-selected="false" data-goto="sec-dictionary">Словарь<span class="mr-tab-count">128</span></button>
+        <button type="button" class="mr-tab" role="tab" aria-selected="false" data-goto="sec-appearance">Оформление</button>
+        <button type="button" class="mr-tab" role="tab" aria-selected="false" data-goto="sec-about">О программе</button>
+      </div>
+
+      <!-- ================================================================
+           0. Главный экран: панель поиска
+           ================================================================ -->
+      <section class="mr-panel" id="sec-search-panel" aria-label="Главная панель поиска">
+        <div class="demo-section-title">Главный экран · поиск плагинов</div>
+
+        <section class="mr-card">
+          <div class="mr-card-head">
+            <div>
+              <h2 class="mr-card-title">Поиск плагинов</h2>
+              <p class="mr-card-sub">Каталог сообщества DSH. Запрос можно писать по-русски — плагин переведёт его и покажет совпадения.</p>
+            </div>
+            <div class="mr-card-actions">
+              <span class="mr-badge mr-badge--ok"><span class="mr-risk-dot"></span>каталог доступен</span>
+            </div>
+          </div>
+
+          <div class="mr-search-toolbar">
+            <div class="mr-search-field">
+              <span class="mr-search-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+              </span>
+              <input class="mr-input mr-search-input" id="demo-search" type="search" value="пере"
+                placeholder="Найти плагин: перевод, git, терминал…"
+                aria-label="Поиск плагинов" aria-describedby="demo-search-hint"
+                autocomplete="off" aria-expanded="true" aria-controls="demo-history">
+              <button type="button" class="mr-search-clear" aria-label="Очистить запрос">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+
+              <!-- Раскрытый список истории запросов -->
+              <ul class="mr-search-history" id="demo-history" role="listbox" aria-label="История запросов">
+                <li><div class="mr-search-history-head">История запросов</div></li>
+                <li role="none">
+                  <button type="button" class="mr-search-history-item" role="option" aria-selected="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5l3 2"/></svg>
+                    <span>переводчик для сообщений</span>
+                    <span class="mr-hint">сегодня</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button type="button" class="mr-search-history-item" role="option" aria-selected="false">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5l3 2"/></svg>
+                    <span>перевод интерфейса plugin market</span>
+                    <span class="mr-hint">вчера</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button type="button" class="mr-search-history-item" role="option" aria-selected="false">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5l3 2"/></svg>
+                    <span>переключение темы оформления</span>
+                    <span class="mr-hint">3 дня назад</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button type="button" class="mr-search-history-item" role="option" aria-selected="false">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+                    <span>быстрый перевод выделенного текста</span>
+                    <span class="mr-hint">на прошлой неделе</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <select class="mr-select" aria-label="Категория">
+              <option>Все категории</option>
+              <option>Перевод</option>
+              <option>Инструменты</option>
+              <option>Терминал</option>
+            </select>
+            <select class="mr-select" aria-label="Сортировка">
+              <option>Сначала популярные</option>
+              <option>Сначала новые</option>
+              <option>По имени</option>
+            </select>
+            <button type="button" class="mr-btn mr-btn--primary">Найти</button>
+          </div>
+
+          <p class="mr-hint" id="demo-search-hint">История запросов хранится локально и не отправляется на сервер. Открытый список показан для демонстрации состояния.</p>
+          <div class="demo-search-reserve" aria-hidden="true"></div>
+
+          <div class="mr-chip-row" aria-label="Быстрые фильтры">
+            <button type="button" class="mr-chip" aria-pressed="true"><span>Перевод сообщений</span></button>
+            <button type="button" class="mr-chip" aria-pressed="false"><span>Интерфейс</span></button>
+            <button type="button" class="mr-chip" aria-pressed="false"><span>Словарь</span></button>
+            <button type="button" class="mr-chip" aria-pressed="false"><span>Только проверенные</span></button>
+            <button type="button" class="mr-chip" aria-pressed="false"><span>С поддержкой DSH 4.x</span></button>
+            <button type="button" class="mr-chip" aria-pressed="false"><span>С открытым исходным кодом</span></button>
+          </div>
+
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--sm">Сохранить фильтры</button>
+            <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Сбросить</button>
+            <button type="button" class="mr-btn mr-btn--sm" disabled>Сохранить (нет изменений)</button>
+          </div>
+        </section>
+
+        <section class="mr-card">
+          <div class="mr-card-head">
+            <div>
+              <h2 class="mr-card-title">Результаты</h2>
+              <p class="mr-card-sub">Найдено 4 плагина по запросу «пере»</p>
+            </div>
+            <div class="mr-card-actions">
+              <span class="mr-badge"><span class="mr-risk-dot"></span>4 совпадения</span>
+            </div>
+          </div>
+
+          <div class="mr-result">
+            <div class="mr-result-head">
+              <span class="mr-result-name"><mark class="mr-mark">Пере</mark>водчик сообщений</span>
+              <span class="mr-result-owner">@dsh-community · v1.4.2</span>
+              <button type="button" class="mr-fav" aria-pressed="true" aria-label="Убрать из избранного">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9z"/></svg>
+              </button>
+            </div>
+            <p class="mr-result-desc">Переводит сообщения и выделенный текст на русский язык прямо в интерфейсе DeepSeek Harness. Поддерживает локальные модели и внешние API, кэширует повторы.</p>
+            <div class="mr-result-meta">
+              <span>1 248 установок</span>
+              <span>★ 4.8</span>
+              <span>Обновлён 2 дня назад</span>
+              <span class="mr-badge mr-badge--risk-low"><span class="mr-risk-dot"></span>низкий риск</span>
+            </div>
+          </div>
+
+          <div class="mr-result">
+            <div class="mr-result-head">
+              <span class="mr-result-name">Русский интерфейс Plugin Market</span>
+              <span class="mr-result-owner">@nettle · v4.0.1</span>
+              <button type="button" class="mr-fav" aria-pressed="false" aria-label="Добавить в избранное">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9z"/></svg>
+              </button>
+            </div>
+            <p class="mr-result-desc">Полная локализация каталога плагинов: разделы, карточки, диалоги установки и уведомления. Не требует сборки и не меняет код DSH.</p>
+            <div class="mr-result-meta">
+              <span>864 установки</span>
+              <span>★ 4.6</span>
+              <span>Обновлён 5 дней назад</span>
+              <span class="mr-badge mr-badge--risk-mid"><span class="mr-risk-dot"></span>средний риск</span>
+            </div>
+          </div>
+
+          <div class="mr-result">
+            <div class="mr-result-head">
+              <span class="mr-result-name">Поиск с морфологией русского языка</span>
+              <span class="mr-result-owner">@morph-dev · v0.9.0</span>
+              <button type="button" class="mr-fav" aria-pressed="false" aria-label="Добавить в избранное">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9z"/></svg>
+              </button>
+            </div>
+            <p class="mr-result-desc">Учитывает падежи и словоформы, поэтому «переводчики» находит «переводчик». Работает офлайн на встроенном словаре.</p>
+            <div class="mr-result-meta">
+              <span>312 установок</span>
+              <span>★ 4.2</span>
+              <span>Обновлён 3 недели назад</span>
+              <span class="mr-badge mr-badge--risk-high"><span class="mr-risk-dot"></span>высокий риск</span>
+            </div>
+          </div>
+
+          <div class="mr-skel-card" aria-hidden="true">
+            <div class="mr-skel-row"><div class="mr-skel mr-skel--avatar"></div><div class="mr-skel mr-skel--title"></div></div>
+            <div class="mr-skel mr-skel--text"></div>
+            <div class="mr-skel mr-skel--text mr-skel--short"></div>
+          </div>
+          <p class="mr-hint">Показываем скелетон, пока каталог отвечает.</p>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           1. Общие
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-general" aria-labelledby="title-general">
+        <h2 class="demo-section-title" id="title-general">1. Общие <span class="mr-hint">язык, поведение, кэш</span></h2>
+
+        <section class="mr-card">
+          <h2 class="mr-card-title">Язык и поведение</h2>
+          <p class="mr-card-sub">Эти настройки действуют на весь плагин и применяются без перезапуска DSH.</p>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Язык интерфейса</span>
+              <span class="mr-row-hint">Английские названия плагинов и описания авторов не переводятся — только метки и подсказки.</span>
+            </div>
+            <select class="mr-select" aria-label="Язык интерфейса">
+              <option>Русский</option>
+              <option>English</option>
+              <option>Українська</option>
+            </select>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Переводить автоматически</span>
+              <span class="mr-row-hint">Новые описания и уведомления переводятся сразу при появлении.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Переводить автоматически"></button>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Локальный кэш переводов</span>
+              <span class="mr-row-hint">Повторные запросы берутся из кэша. Очистка сбрасывает только переводы, не настройки.</span>
+            </div>
+            <div class="mr-input-group">
+              <input class="mr-input" type="number" min="0" value="30" aria-label="Срок хранения кэша, дней">
+              <span class="mr-mono">дней</span>
+              <button type="button" class="mr-btn mr-btn--sm">Очистить</button>
+            </div>
+          </div>
+
+          <div class="mr-row mr-row--last">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Анонимная статистика</span>
+              <span class="mr-row-hint">Отправляет только счётчик запусков. Отключено в этой сборке.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="false" aria-disabled="true" disabled aria-label="Анонимная статистика"></button>
+          </div>
+
+          <p class="mr-hint">Настройки хранятся в профиле DSH и переживают обновление плагина.</p>
+
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--primary">Сохранить</button>
+            <button type="button" class="mr-btn">Отмена</button>
+            <button type="button" class="mr-btn mr-btn--ghost">Сбросить к умолчаниям</button>
+          </div>
+        </section>
+
+        <section class="mr-card">
+          <h2 class="mr-card-title">Состояние каталога</h2>
+          <p class="mr-card-sub">Длинный текст проверяет перенос: «Ошибка сети при загрузке каталога plugin market — проверьте прокси, DNS и сертификат; после исправления нажмите „Повторить“.»</p>
+          <div class="mr-note mr-note--warn">Ответ каталога пришёл с задержкой 4,2 с. Показаны данные из кэша; список может быть неполным.</div>
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--sm">Повторить загрузку</button>
+            <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Открыть журнал</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           2. Переводчик
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-translator" aria-labelledby="title-translator">
+        <h2 class="demo-section-title" id="title-translator">2. Переводчик <span class="mr-hint">провайдеры, ключи, режим вывода</span></h2>
+
+        <section class="mr-card">
+          <h2 class="mr-card-title">Режим перевода</h2>
+          <p class="mr-card-sub">Как показывать описания плагинов в каталоге.</p>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Что показывать</span>
+              <span class="mr-row-hint">«Оба» удобно для проверки качества перевода: оригинал остаётся под переводом.</span>
+            </div>
+            <div class="mr-segmented" role="group" aria-label="Режим перевода">
+              <button type="button" aria-pressed="true">Перевод</button>
+              <button type="button" aria-pressed="false">Оригинал</button>
+              <button type="button" aria-pressed="false">Оба</button>
+            </div>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Провайдер перевода</span>
+              <span class="mr-row-hint">Локальные модели не отправляют текст за пределы машины.</span>
+            </div>
+            <select class="mr-select" aria-label="Провайдер перевода">
+              <option>DeepSeek (локальный ключ)</option>
+              <option>OpenAI-совместимый endpoint</option>
+              <option>Локальная модель Ollama</option>
+            </select>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Модель</span>
+              <span class="mr-row-hint">Укажите точное имя модели, если его нет в списке.</span>
+            </div>
+            <input class="mr-input" type="text" value="deepseek-chat" aria-label="Модель">
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">API-ключ</span>
+              <span class="mr-row-hint">Хранится в защищённом хранилище профиля, не попадает в журналы.</span>
+            </div>
+            <div class="mr-input-group">
+              <input class="mr-input" type="password" value="sk-demo-not-a-real-key" aria-label="API-ключ">
+              <button type="button" class="mr-btn mr-btn--sm">Проверить</button>
+            </div>
+          </div>
+
+          <div class="mr-row mr-row--last">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Стриминг ответа</span>
+              <span class="mr-row-hint">Текст появляется по мере генерации.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Стриминг ответа"></button>
+          </div>
+
+          <div class="mr-field-row">
+            <label class="mr-field">
+              <span>Температура</span>
+              <input class="mr-input" type="number" step="0.1" value="0.2" aria-describedby="temp-hint">
+              <span class="mr-hint" id="temp-hint">0.0 — дословно, 1.0 — свободнее.</span>
+            </label>
+            <label class="mr-field">
+              <span>Максимум токенов</span>
+              <input class="mr-input" type="number" value="1024">
+              <span class="mr-hint">Для очень длинных описаний обрезается мягко, по предложению.</span>
+            </label>
+          </div>
+
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--primary">Сохранить провайдера</button>
+            <button type="button" class="mr-btn">Тестовый перевод</button>
+            <button type="button" class="mr-btn mr-btn--ghost" disabled>Проверка недоступна</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           3. Интерфейс
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-interface" aria-labelledby="title-interface">
+        <h2 class="demo-section-title" id="title-interface">3. Интерфейс <span class="mr-hint">плотность, акценты, анимации</span></h2>
+
+        <section class="mr-card">
+          <h2 class="mr-card-title">Отображение</h2>
+          <p class="mr-card-sub">Компактный режим уменьшает отступы в списке плагинов, но сохраняет читаемость.</p>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Компактный список</span>
+              <span class="mr-row-hint">Больше карточек на экране; описания обрезаются до двух строк.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="false" aria-label="Компактный список"></button>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Показывать звёзды избранного</span>
+              <span class="mr-row-hint">Звезда появляется в карточке и в списке результатов.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Показывать звёзды избранного"></button>
+          </div>
+
+          <div class="mr-row mr-row--last">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Анимации</span>
+              <span class="mr-row-hint">Отключаются автоматически при системной настройке «уменьшить движение».</span>
+            </div>
+            <select class="mr-select" aria-label="Анимации">
+              <option>Как в системе</option>
+              <option>Всегда включены</option>
+              <option>Отключены</option>
+            </select>
+          </div>
+
+          <div class="demo-frame">
+            <p class="demo-caption">Чипы-фильтры и звезда</p>
+            <div class="mr-chip-row">
+              <button type="button" class="mr-chip" aria-pressed="true"><span>Перевод сообщений</span></button>
+              <button type="button" class="mr-chip" aria-pressed="false"><span>Интерфейс</span></button>
+              <button type="button" class="mr-chip mr-chip--accent"><span>Акцентный чип</span></button>
+              <button type="button" class="mr-chip" aria-pressed="false"><span>Очень длинное название фильтра, которое должно аккуратно обрезаться</span></button>
+              <button type="button" class="mr-chip" disabled><span>Недоступен</span></button>
+            </div>
+            <div class="demo-inline">
+              <button type="button" class="mr-fav" aria-pressed="true" aria-label="Избранное, включено">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9z"/></svg>
+              </button>
+              <button type="button" class="mr-fav" aria-pressed="false" aria-label="Избранное, выключено">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9z"/></svg>
+              </button>
+              <span class="mr-hint">Звезда: включена / выключена</span>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           4. Поиск
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-search" aria-labelledby="title-search">
+        <h2 class="demo-section-title" id="title-search">4. Поиск <span class="mr-hint">запросы, история, приоритеты</span></h2>
+
+        <section class="mr-card">
+          <h2 class="mr-card-title">Поведение поиска</h2>
+          <p class="mr-card-sub">Поиск идёт по переведённым названиям, оригинальным и по тегам.</p>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Искать по переводам</span>
+              <span class="mr-row-hint">Русский запрос «переводчик» найдёт плагин с оригинальным названием «Translator».</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Искать по переводам"></button>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">История запросов</span>
+              <span class="mr-row-hint">Последние 20 запросов; очищается в один клик.</span>
+            </div>
+            <div class="mr-btn-row">
+              <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Показать историю</button>
+              <button type="button" class="mr-btn mr-btn--sm">Очистить</button>
+            </div>
+          </div>
+
+          <div class="mr-row mr-row--last">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Показывать риск совместимости</span>
+              <span class="mr-row-hint">Предупреждает, если плагин собран под другую версию DSH и может не загрузиться.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Показывать риск совместимости"></button>
+          </div>
+
+          <div class="demo-frame">
+            <p class="demo-caption">Строка поиска без раскрытого списка</p>
+            <div class="mr-search-toolbar">
+              <div class="mr-search-field">
+                <span class="mr-search-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+                </span>
+                <input class="mr-input mr-search-input" type="search" placeholder="Найти плагин…" aria-label="Поиск плагинов (пример)">
+              </div>
+              <button type="button" class="mr-btn mr-btn--primary">Найти</button>
+            </div>
+            <p class="mr-hint">Подсказка под полем: Enter — искать, Esc — очистить, ↑/↓ — история.</p>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           5. Безопасность
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-security" aria-labelledby="title-security">
+        <h2 class="demo-section-title" id="title-security">5. Безопасность <span class="mr-hint">риски, цепочка провайдеров</span></h2>
+
+        <section class="mr-card">
+          <div class="mr-card-head">
+            <div>
+              <h2 class="mr-card-title">Риск совместимости</h2>
+              <p class="mr-card-sub">Оценка строится по версии DSH, правам плагина и источнику установки.</p>
+            </div>
+            <div class="mr-card-actions">
+              <span class="mr-badge mr-badge--risk-low"><span class="mr-risk-dot"></span>низкий</span>
+              <span class="mr-badge mr-badge--risk-mid"><span class="mr-risk-dot"></span>средний</span>
+              <span class="mr-badge mr-badge--risk-high"><span class="mr-risk-dot"></span>высокий</span>
+            </div>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Предупреждать о высоком риске</span>
+              <span class="mr-row-hint">Перед установкой плагина с высоким риском появится подтверждение.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Предупреждать о высоком риске"></button>
+          </div>
+
+          <div class="mr-row mr-row--last">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Проверять подпись источника</span>
+              <span class="mr-row-hint">Сверяет автора и репозиторий с реестром каталога; неподписанные плагины помечаются.</span>
+            </div>
+            <button type="button" class="mr-switch" role="switch" aria-checked="false" aria-label="Проверять подпись источника"></button>
+          </div>
+
+          <div class="mr-note mr-note--bad">Плагин «dsh-market-experimental» запросил доступ к файлам профиля. Установка заблокирована до подтверждения.</div>
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--sm mr-btn--danger">Заблокировать плагин</button>
+            <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Подробнее о правах</button>
+          </div>
+        </section>
+
+        <section class="mr-card">
+          <h2 class="mr-card-title">Цепочка провайдеров перевода</h2>
+          <p class="mr-card-sub">Порядок опроса: если провайдер не отвечает, используется следующий.</p>
+
+          <div class="mr-chain">
+            <div class="mr-chain-item">
+              <span class="mr-chain-index">1</span>
+              <span class="mr-chain-name">DeepSeek · локальный ключ</span>
+              <div class="mr-chain-actions">
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon" aria-label="Выше">↑</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon" aria-label="Ниже">↓</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon mr-btn--ghost" aria-label="Удалить из цепочки">✕</button>
+              </div>
+            </div>
+            <div class="mr-chain-item">
+              <span class="mr-chain-index">2</span>
+              <span class="mr-chain-name">OpenAI-совместимый endpoint с очень длинным названием</span>
+              <div class="mr-chain-actions">
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon" aria-label="Выше">↑</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon" aria-label="Ниже">↓</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon mr-btn--ghost" aria-label="Удалить из цепочки">✕</button>
+              </div>
+            </div>
+            <div class="mr-chain-item">
+              <span class="mr-chain-index">3</span>
+              <span class="mr-chain-name">Ollama · qwen2.5:7b</span>
+              <div class="mr-chain-actions">
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon" aria-label="Выше">↑</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon" aria-label="Ниже">↓</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--icon mr-btn--ghost" aria-label="Удалить из цепочки">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--sm">Добавить провайдера</button>
+            <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Проверить цепочку</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           6. Словарь
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-dictionary" aria-labelledby="title-dictionary">
+        <h2 class="demo-section-title" id="title-dictionary">6. Словарь <span class="mr-hint">свои термины и исключения</span></h2>
+
+        <section class="mr-card">
+          <div class="mr-card-head">
+            <div>
+              <h2 class="mr-card-title">Пользовательские термины</h2>
+              <p class="mr-card-sub">Термины из словаря имеют приоритет над машинным переводом.</p>
+            </div>
+            <div class="mr-card-actions">
+              <button type="button" class="mr-btn mr-btn--sm">Импорт</button>
+              <button type="button" class="mr-btn mr-btn--sm mr-btn--primary">Добавить термин</button>
+            </div>
+          </div>
+
+          <div class="mr-dict">
+            <div class="mr-dict-item">
+              <span class="mr-dict-term">rate limit</span>
+              <span class="mr-dict-translation">ограничение частоты запросов</span>
+              <div class="mr-dict-meta"><span class="mr-badge mr-badge--accent">технический</span><span>изменён сегодня</span></div>
+              <div class="mr-dict-actions">
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Изменить</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Удалить</button>
+              </div>
+            </div>
+            <div class="mr-dict-item">
+              <span class="mr-dict-term">provider chain</span>
+              <span class="mr-dict-translation">цепочка провайдеров</span>
+              <div class="mr-dict-meta"><span class="mr-badge mr-badge--ok">проверено</span><span>изменён вчера</span></div>
+              <div class="mr-dict-actions">
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Изменить</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Удалить</button>
+              </div>
+            </div>
+            <div class="mr-dict-item">
+              <span class="mr-dict-term">context window</span>
+              <span class="mr-dict-translation">окно контекста</span>
+              <div class="mr-dict-meta"><span class="mr-badge">базовый</span><span>изменён 3 дня назад</span></div>
+              <div class="mr-dict-actions">
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Изменить</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Удалить</button>
+              </div>
+            </div>
+            <div class="mr-dict-item">
+              <span class="mr-dict-term">очень длинный составной термин, который встречается в описаниях плагинов</span>
+              <span class="mr-dict-translation">перевод, который тоже довольно длинный и должен аккуратно переноситься без обрезки</span>
+              <div class="mr-dict-meta"><span class="mr-badge mr-badge--warn">конфликт</span><span>изменён 2 недели назад</span></div>
+              <div class="mr-dict-actions">
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Изменить</button>
+                <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Удалить</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mr-field-row">
+            <label class="mr-field">
+              <span>Новый термин</span>
+              <input class="mr-input" type="text" placeholder="Например, tokenizer">
+              <span class="mr-hint">Латиница или кириллица, до 120 символов.</span>
+            </label>
+            <label class="mr-field">
+              <span>Перевод</span>
+              <input class="mr-input" type="text" placeholder="токенизатор">
+              <span class="mr-hint">Если оставить пустым, термин будет исключён из перевода.</span>
+            </label>
+          </div>
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--primary">Сохранить термин</button>
+            <button type="button" class="mr-btn mr-btn--ghost">Отмена</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           7. Оформление
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-appearance" aria-labelledby="title-appearance">
+        <h2 class="demo-section-title" id="title-appearance">7. Оформление <span class="mr-hint">тема, плотность, акцент</span></h2>
+
+        <section class="mr-card">
+          <h2 class="mr-card-title">Тема и плотность</h2>
+          <p class="mr-card-sub">Плагин следует теме DSH, но позволяет зафиксировать светлую или тёмную независимо от системы.</p>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Тема</span>
+              <span class="mr-row-hint">«Как в DSH» — рекомендуемый вариант: плагин читает переменные --dsw-alias-*.</span>
+            </div>
+            <select class="mr-select" aria-label="Тема">
+              <option>Как в DSH</option>
+              <option>Светлая</option>
+              <option>Тёмная</option>
+            </select>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Размер текста</span>
+              <span class="mr-row-hint">Влияет только на описания и подсказки.</span>
+            </div>
+            <div class="mr-segmented" role="group" aria-label="Размер текста">
+              <button type="button" aria-pressed="false">Мелкий</button>
+              <button type="button" aria-pressed="true">Обычный</button>
+              <button type="button" aria-pressed="false">Крупный</button>
+            </div>
+          </div>
+
+          <div class="mr-row mr-row--last">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Акцентный цвет</span>
+              <span class="mr-row-hint">Терракота — фирменный акцент; синий наследуется от DSH.</span>
+            </div>
+            <div class="mr-chip-row" role="group" aria-label="Акцентный цвет">
+              <button type="button" class="mr-chip" aria-pressed="true"><span>Терракота</span></button>
+              <button type="button" class="mr-chip" aria-pressed="false"><span>Как в DSH</span></button>
+              <button type="button" class="mr-chip" aria-pressed="false"><span>Нейтральный</span></button>
+            </div>
+          </div>
+
+          <div class="demo-frame">
+            <p class="demo-caption">Как это выглядит в карточке</p>
+            <div class="mr-result">
+              <div class="mr-result-head">
+                <span class="mr-result-name">Предпросмотр оформления</span>
+                <span class="mr-result-owner">@preview</span>
+              </div>
+              <p class="mr-result-desc">Спокойный фон, мягкие линии, акцент только на главном действии.</p>
+              <div class="mr-result-meta"><span>13 px</span><span>интерлиньяж 1,5</span><span class="mr-badge mr-badge--ok"><span class="mr-risk-dot"></span>AA</span></div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           8. О программе
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-about" aria-labelledby="title-about">
+        <h2 class="demo-section-title" id="title-about">8. О программе <span class="mr-hint">версия, лицензия, диагностика</span></h2>
+
+        <section class="mr-card">
+          <div class="mr-card-head">
+            <div>
+              <h2 class="mr-card-title">DSH Market RU</h2>
+              <p class="mr-card-sub">Русификация Plugin Market для DeepSeek Harness. Неофициальный плагин сообщества.</p>
+            </div>
+            <div class="mr-card-actions">
+              <span class="mr-badge mr-badge--accent">v4.0.0</span>
+              <span class="mr-badge mr-badge--ok"><span class="mr-risk-dot"></span>совместим</span>
+            </div>
+          </div>
+
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Версия DSH</span>
+              <span class="mr-row-hint">Проверено на 4.1.2 (сборка 2026.12).</span>
+            </div>
+            <span class="mr-mono">4.1.2</span>
+          </div>
+          <div class="mr-row">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Источник</span>
+              <span class="mr-row-hint">Репозиторий и инструкция по установке.</span>
+            </div>
+            <span class="mr-mono">dsh-market-ru</span>
+          </div>
+          <div class="mr-row mr-row--last">
+            <div class="mr-row-main">
+              <span class="mr-row-name">Лицензия</span>
+              <span class="mr-row-hint">MIT; шрифты и внешние зависимости не используются.</span>
+            </div>
+            <span class="mr-badge">MIT</span>
+          </div>
+
+          <pre class="mr-code">dsh plugin install dsh-market-ru@4.0.0
+# профиль: default
+# перезапуск не требуется</pre>
+
+          <p class="mr-note">Дизайн вдохновлён Claude Design System; это не официальный продукт Anthropic. Все названия плагинов в демонстрации вымышлены.</p>
+
+          <div class="mr-btn-row">
+            <button type="button" class="mr-btn mr-btn--sm">Скопировать диагностику</button>
+            <button type="button" class="mr-btn mr-btn--sm mr-btn--ghost">Открыть журнал</button>
+            <button type="button" class="mr-btn mr-btn--sm" data-demo="toast">Показать тост</button>
+            <button type="button" class="mr-btn mr-btn--sm" data-demo="modal">Открыть модалку</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           Галерея компонентов и состояний
+           ================================================================ -->
+      <section class="mr-panel demo-section" id="sec-gallery" aria-labelledby="title-gallery">
+        <h2 class="demo-section-title" id="title-gallery">Библиотека компонентов <span class="mr-hint">все состояния</span></h2>
+
+        <div class="demo-gallery-grid">
+          <section class="mr-card">
+            <h2 class="mr-card-title">Кнопки</h2>
+            <div class="mr-btn-row">
+              <button type="button" class="mr-btn mr-btn--primary">Основная</button>
+              <button type="button" class="mr-btn">Обычная</button>
+              <button type="button" class="mr-btn mr-btn--ghost">Призрачная</button>
+              <button type="button" class="mr-btn mr-btn--danger">Опасная</button>
+              <button type="button" class="mr-btn" disabled>Недоступна</button>
+              <button type="button" class="mr-btn mr-btn--primary" disabled>Основная</button>
+              <button type="button" class="mr-btn mr-btn--sm">Малая</button>
+              <button type="button" class="mr-btn mr-btn--sm mr-btn--icon" aria-label="Иконка">＋</button>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Бейджи</h2>
+            <div class="mr-chip-row">
+              <span class="mr-badge">нейтральный</span>
+              <span class="mr-badge mr-badge--ok"><span class="mr-risk-dot"></span>успех</span>
+              <span class="mr-badge mr-badge--warn"><span class="mr-risk-dot"></span>внимание</span>
+              <span class="mr-badge mr-badge--bad"><span class="mr-risk-dot"></span>опасность</span>
+              <span class="mr-badge mr-badge--accent">акцент</span>
+              <span class="mr-badge mr-badge--risk-low">риск: низкий</span>
+              <span class="mr-badge mr-badge--risk-mid">риск: средний</span>
+              <span class="mr-badge mr-badge--risk-high">риск: высокий</span>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Переключатели и сегменты</h2>
+            <div class="demo-stack">
+              <div class="demo-inline">
+                <button type="button" class="mr-switch" role="switch" aria-checked="false" aria-label="Выключен"></button>
+                <span class="mr-hint">выключен</span>
+                <button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Включён"></button>
+                <span class="mr-hint">включён</span>
+                <button type="button" class="mr-switch" role="switch" aria-checked="false" disabled aria-label="Недоступен"></button>
+                <span class="mr-hint">недоступен</span>
+              </div>
+              <div class="mr-segmented" role="group" aria-label="Сегменты">
+                <button type="button" aria-pressed="true">Перевод</button>
+                <button type="button" aria-pressed="false">Оригинал</button>
+                <button type="button" aria-pressed="false">Оба</button>
+              </div>
+              <div class="mr-segmented" role="group" aria-label="Сегменты, недоступные">
+                <button type="button" aria-pressed="true" disabled>Перевод</button>
+                <button type="button" aria-pressed="false" disabled>Оригинал</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Поля и селекты</h2>
+            <div class="demo-stack">
+              <label class="mr-field">
+                <span>Обычное поле</span>
+                <input class="mr-input" type="text" placeholder="Подсказка внутри поля">
+              </label>
+              <label class="mr-field">
+                <span>Недоступное поле</span>
+                <input class="mr-input" type="text" value="Значение" disabled>
+              </label>
+              <label class="mr-field">
+                <span>Селект</span>
+                <select class="mr-select"><option>Первый вариант</option><option>Второй вариант</option></select>
+              </label>
+              <label class="mr-field">
+                <span>Селект с длинным значением</span>
+                <select class="mr-select"><option>Очень длинное название провайдера перевода, которое не помещается</option></select>
+              </label>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Скелетоны</h2>
+            <div class="demo-stack">
+              <div class="mr-skel mr-skel--title"></div>
+              <div class="mr-skel mr-skel--text"></div>
+              <div class="mr-skel mr-skel--text mr-skel--short"></div>
+              <div class="mr-skel mr-skel--card"></div>
+              <div class="mr-skel-row"><div class="mr-skel mr-skel--avatar"></div><div class="mr-skel mr-skel--text"></div></div>
+              <p class="mr-hint">Скелетоны занимают те же размеры, что и контент, чтобы не было скачка.</p>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Тосты</h2>
+            <div class="demo-stack">
+              <div class="mr-toast-region mr-toast-region--demo">
+                <div class="mr-toast mr-toast--ok">
+                  <span class="mr-toast-icon" aria-hidden="true">✓</span>
+                  <div>Перевод сохранён: «provider chain» → «цепочка провайдеров».</div>
+                  <button type="button" class="mr-toast-close" aria-label="Закрыть">✕</button>
+                </div>
+                <div class="mr-toast mr-toast--warn">
+                  <span class="mr-toast-icon" aria-hidden="true">!</span>
+                  <div>Каталог ответил с задержкой, показаны данные из кэша.</div>
+                  <button type="button" class="mr-toast-close" aria-label="Закрыть">✕</button>
+                </div>
+                <div class="mr-toast mr-toast--bad">
+                  <span class="mr-toast-icon" aria-hidden="true">✕</span>
+                  <div>Не удалось проверить ключ: 401. Проверьте провайдера.</div>
+                  <button type="button" class="mr-toast-close" aria-label="Закрыть">✕</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Пустое состояние</h2>
+            <div class="mr-empty">
+              <span class="mr-empty-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+              </span>
+              <span class="mr-empty-title">Ничего не найдено</span>
+              <span class="mr-empty-hint">Попробуйте другой запрос или сбросьте фильтры. Поиск понимает русские словоформы.</span>
+              <button type="button" class="mr-btn mr-btn--sm">Сбросить фильтры</button>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Подсказки и текст</h2>
+            <div class="demo-stack">
+              <div class="mr-note">Обычная заметка: спокойный фон, читаемый вторичный текст.</div>
+              <div class="mr-note mr-note--ok">Успех: проверка ключа прошла, лимит 60 запросов в минуту.</div>
+              <div class="mr-note mr-note--warn">Внимание: до лимита осталось 3 запроса.</div>
+              <div class="mr-note mr-note--bad">Ошибка: провайдер вернул 401.</div>
+              <p class="mr-hint">Подсказка: <span class="mr-mono">deepseek-chat</span> — модель по умолчанию. <mark class="mr-mark">Выделенный</mark> фрагмент в тексте.</p>
+              <div class="demo-inline"><span class="mr-spin" aria-hidden="true"></span><span class="mr-hint">Идёт перевод…</span></div>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Вкладки в узком контейнере</h2>
+            <p class="mr-card-sub">Вкладок больше, чем помещается: полоса скроллится по горизонтали, текст не наезжает и не обрезается посередине слова.</p>
+            <div class="mr-tabs" role="tablist" aria-label="Пример переполнения">
+              <button type="button" class="mr-tab" role="tab" aria-selected="true">Все плагины</button>
+              <button type="button" class="mr-tab" role="tab" aria-selected="false">Перевод</button>
+              <button type="button" class="mr-tab" role="tab" aria-selected="false">Инструменты</button>
+              <button type="button" class="mr-tab" role="tab" aria-selected="false">Терминал</button>
+              <button type="button" class="mr-tab" role="tab" aria-selected="false">Избранное<span class="mr-tab-count">12</span></button>
+              <button type="button" class="mr-tab" role="tab" aria-selected="false">Недавние</button>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Навигация (старый каркас)</h2>
+            <div class="demo-nav-box">
+              <nav class="mr-nav" aria-label="Разделы (пример)">
+                <div class="mr-nav-title">Настройки</div>
+                <button type="button" class="mr-nav-item" aria-current="page">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+                  <span>Общие</span>
+                </button>
+                <button type="button" class="mr-nav-item">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5h7v14H4zM13 5h7v9h-7z"/></svg>
+                  <span>Переводчик</span>
+                </button>
+                <button type="button" class="mr-nav-item">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+                  <span>Поиск</span>
+                </button>
+                <button type="button" class="mr-nav-item">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3 4 6v6c0 5 4 7.5 8 9 4-1.5 8-4 8-9V6z"/></svg>
+                  <span>Безопасность</span>
+                </button>
+              </nav>
+              <div class="demo-nav-main">Область содержимого</div>
+            </div>
+          </section>
+
+          <section class="mr-card">
+            <h2 class="mr-card-title">Модалка (статическая копия)</h2>
+            <p class="mr-card-sub">Та же карточка, что в настоящем оверлее: шапка и футер на месте, тело скроллится, max-height 80vh.</p>
+            <div class="mr-modal mr-modal--static" role="dialog" aria-modal="false" aria-label="Пример модалки">
+              <div class="mr-modal-card">
+                <div class="mr-modal-head">
+                  <div style="display:flex;flex-direction:column;min-width:0">
+                    <h3 class="mr-modal-title">Установить плагин?</h3>
+                    <p class="mr-modal-sub">dsh-plugin-translator · @dsh-community · v1.4.2</p>
+                  </div>
+                  <button type="button" class="mr-modal-close" aria-label="Закрыть">✕</button>
+                </div>
+                <div class="mr-modal-body">
+                  <div class="mr-note mr-note--warn">Плагин запрашивает доступ к выделенному тексту и буферу обмена.</div>
+                  <div class="mr-row"><div class="mr-row-main"><span class="mr-row-name">Переводить выделенное</span><span class="mr-row-hint">Появляется кнопка рядом с выделением.</span></div><button type="button" class="mr-switch" role="switch" aria-checked="true" aria-label="Переводить выделенное"></button></div>
+                  <div class="mr-row"><div class="mr-row-main"><span class="mr-row-name">Использовать локальную модель</span><span class="mr-row-hint">Текст не покидает машину.</span></div><button type="button" class="mr-switch" role="switch" aria-checked="false" aria-label="Локальная модель"></button></div>
+                  <label class="mr-field"><span>Провайдер</span><select class="mr-select"><option>DeepSeek · локальный ключ</option><option>Ollama</option></select></label>
+                  <p class="mr-hint">Длинное тело модалки специально: при переполнении прокручивается только эта область, шапка и футер остаются на месте. Ниже — повторяющийся текст для проверки скролла.</p>
+                  <p class="mr-hint">Повтор: плагин не изменяет файлы DSH, работает через публичное API плагинов и отключается без перезапуска. Настройки хранятся в профиле.</p>
+                  <p class="mr-hint">Повтор: при отключении плагина каталог возвращается к английскому интерфейсу, настройки сохраняются.</p>
+                </div>
+                <div class="mr-modal-foot">
+                  <button type="button" class="mr-btn">Отмена</button>
+                  <button type="button" class="mr-btn mr-btn--primary">Установить</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <footer class="mr-header">
+        <p>DSH Market RU design system · tokens.css + components.css · статическая демонстрация, без внешних зависимостей.</p>
+      </footer>
+    </div>
+  </main>
+
+  <!-- Живой регион тостов (для кнопки «Показать тост») -->
+  <div class="mr-toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Настоящая модалка поверх страницы (для проверки оверлея) -->
+  <div class="mr-modal" id="real-modal" role="dialog" aria-modal="true" aria-labelledby="real-modal-title" hidden>
+    <div class="mr-modal-card">
+      <div class="mr-modal-head">
+        <div style="display:flex;flex-direction:column;min-width:0">
+          <h3 class="mr-modal-title" id="real-modal-title">Модалка поверх интерфейса</h3>
+          <p class="mr-modal-sub">Проверка max-height 80vh и внутреннего скролла</p>
+        </div>
+        <button type="button" class="mr-modal-close" aria-label="Закрыть" data-demo="close-modal">✕</button>
+      </div>
+      <div class="mr-modal-body">
+        <p class="mr-hint">Шапка и футер закреплены, прокручивается только тело.</p>
+        <div class="mr-row"><div class="mr-row-main"><span class="mr-row-name">Тело модалки</span><span class="mr-row-hint">Содержимое ниже специально длинное.</span></div><span class="mr-badge">demo</span></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text"></div>
+        <div class="mr-skel mr-skel--text mr-skel--short"></div>
+        <p class="mr-hint">Конец длинного содержимого.</p>
+      </div>
+      <div class="mr-modal-foot">
+        <button type="button" class="mr-btn" data-demo="close-modal">Закрыть</button>
+        <button type="button" class="mr-btn mr-btn--primary">Понятно</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    "use strict";
+
+    var page = document.getElementById("page");
+    var realModal = document.getElementById("real-modal");
+    var toastRegion = document.getElementById("toast-region");
+
+    /* --- переключение темы: атрибут ставим и на корень, и на .mr-page/.mr-modal --- */
+    var themeButtons = document.querySelectorAll("[data-theme-set]");
+
+    function applyTheme(value) {
+      var root = document.documentElement;
+      if (value === "system") {
+        delete root.dataset.theme;
+        delete page.dataset.theme;
+        if (realModal) delete realModal.dataset.theme;
+      } else {
+        root.dataset.theme = value;
+        page.dataset.theme = value;
+        if (realModal) realModal.dataset.theme = value;
+      }
+      themeButtons.forEach(function (btn) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.themeSet === value));
+      });
+    }
+
+    themeButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () { applyTheme(btn.dataset.themeSet); });
+    });
+
+    /* --- вкладки: переключение выбранного состояния + прокрутка к разделу --- */
+    var tabs = document.querySelectorAll(".mr-tab[data-goto]");
+    tabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        tabs.forEach(function (t) { t.setAttribute("aria-selected", "false"); });
+        tab.setAttribute("aria-selected", "true");
+        var target = document.getElementById(tab.dataset.goto);
+        if (target) target.scrollIntoView({ block: "start", behavior: "smooth" });
+      });
+    });
+
+    /* --- switch / segmented / chip: демонстрационная интерактивность --- */
+    document.querySelectorAll('.mr-switch:not([disabled])').forEach(function (sw) {
+      sw.addEventListener("click", function () {
+        sw.setAttribute("aria-checked", sw.getAttribute("aria-checked") === "true" ? "false" : "true");
+      });
+    });
+
+    document.querySelectorAll(".mr-segmented").forEach(function (group) {
+      group.querySelectorAll("button:not([disabled])").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          group.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+          btn.setAttribute("aria-pressed", "true");
+        });
+      });
+    });
+
+    document.querySelectorAll(".mr-chip:not([disabled])").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      });
+    });
+
+    document.querySelectorAll(".mr-fav").forEach(function (fav) {
+      fav.addEventListener("click", function () {
+        fav.setAttribute("aria-pressed", fav.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      });
+    });
+
+    /* --- история поиска --- */
+    var search = document.getElementById("demo-search");
+    var history = document.getElementById("demo-history");
+    if (search && history) {
+      search.addEventListener("focus", function () {
+        history.hidden = false;
+        search.setAttribute("aria-expanded", "true");
+      });
+      document.addEventListener("click", function (event) {
+        if (!history.contains(event.target) && event.target !== search) {
+          history.hidden = true;
+          search.setAttribute("aria-expanded", "false");
+        }
+      });
+      history.querySelectorAll(".mr-search-history-item").forEach(function (item) {
+        item.addEventListener("click", function () {
+          var label = item.querySelector("span");
+          if (label) search.value = label.textContent;
+          history.hidden = true;
+          search.setAttribute("aria-expanded", "false");
+        });
+      });
+    }
+
+    /* --- тосты --- */
+    var messages = [
+      { tone: "ok", text: "Перевод сохранён: «provider chain» → «цепочка провайдеров»." },
+      { tone: "warn", text: "Каталог ответил с задержкой, показаны данные из кэша." },
+      { tone: "bad", text: "Не удалось проверить ключ: 401. Проверьте провайдера." }
+    ];
+    var messageIndex = 0;
+
+    function showToast() {
+      var m = messages[messageIndex % messages.length];
+      messageIndex += 1;
+      var toast = document.createElement("div");
+      toast.className = "mr-toast mr-toast--" + m.tone;
+      var icon = document.createElement("span");
+      icon.className = "mr-toast-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = m.tone === "ok" ? "✓" : m.tone === "warn" ? "!" : "✕";
+      var body = document.createElement("div");
+      body.textContent = m.text;
+      var close = document.createElement("button");
+      close.type = "button";
+      close.className = "mr-toast-close";
+      close.setAttribute("aria-label", "Закрыть");
+      close.textContent = "✕";
+      close.addEventListener("click", function () { toast.remove(); });
+      toast.appendChild(icon);
+      toast.appendChild(body);
+      toast.appendChild(close);
+      toastRegion.appendChild(toast);
+      window.setTimeout(function () { toast.remove(); }, 6000);
+    }
+
+    document.querySelectorAll('[data-demo="toast"]').forEach(function (btn) {
+      btn.addEventListener("click", showToast);
+    });
+
+    /* --- модалка --- */
+    function openModal() {
+      realModal.hidden = false;
+      var focusable = realModal.querySelector("button");
+      if (focusable) focusable.focus();
+    }
+
+    function closeModal() {
+      realModal.hidden = true;
+    }
+
+    document.querySelectorAll('[data-demo="modal"]').forEach(function (btn) {
+      btn.addEventListener("click", openModal);
+    });
+    document.querySelectorAll('[data-demo="close-modal"]').forEach(function (btn) {
+      btn.addEventListener("click", closeModal);
+    });
+    realModal.addEventListener("click", function (event) {
+      if (event.target === realModal) closeModal();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !realModal.hidden) closeModal();
+    });
+
+    /* Начальное состояние темы: системная. */
+    applyTheme("system");
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+/* ============================================================================
+   DSH Market RU — design tokens
+   ----------------------------------------------------------------------------
+   Один источник значений для всех компонентов плагина. Тёмная тема меняет
+   ТОЛЬКО значения токенов (ни одного правила компонентов ниже нет).
+
+   Тема определяется тремя независимыми сигналами:
+     1) :root / .mr-page / .mr-modal       — светлая тема по умолчанию;
+     2) @media (prefers-color-scheme: dark) — системная тёмная тема;
+     3) [data-theme="dark"] на :root/.mr-page/.mr-modal — принудительная тема;
+        [data-theme="light"] — принудительно светлая (перебивает media);
+     4) body[data-ds-dark-theme] .mr-page/.mr-modal — родной сигнал DSH
+        (DSH ставит этот атрибут на <body>, см. design-platform.css).
+
+   Интеграция с DSH: цветовые токены, у которых есть точный аналог, читают
+   var(--dsw-alias-*, <наш fallback>). Внутри DSH палитра следует теме DSH,
+   вне DSH (например, в preview.html) работает наш фолбэк.
+
+   Текст: все пары «текст/фон», которые используются в components.css,
+   проверены на контраст >= 4.5:1 (WCAG AA, обычный текст). Брендовый
+   --mr-color-accent (#c6613f) сам по себе даёт 4.05:1 на белом, поэтому
+   как ЗАЛИВКА текста он не используется: для кнопок есть
+   --mr-color-accent-fill (затемнённый), для текста — --mr-color-accent-ink.
+   ========================================================================== */
+
+:root,
+.mr-page,
+.mr-modal {
+  /* --- поверхности и фон ------------------------------------------------ */
+  --mr-color-bg: var(--dsw-alias-bg-base, #faf9f5);
+  --mr-color-surface: var(--dsw-alias-settings-card-fill, #ffffff);
+  --mr-color-surface-2: var(--dsw-alias-bg-module-platform, #f4f2ec);
+  --mr-color-surface-3: #efebe1;
+  --mr-color-inverse-bg: #262421;
+  --mr-color-inverse-text: #faf9f5;
+
+  /* --- линии ------------------------------------------------------------ */
+  --mr-color-border: var(--dsw-alias-border-l2, #e5dfd2);
+  --mr-color-border-soft: var(--dsw-alias-border-l1, #eee9de);
+  --mr-color-border-strong: var(--dsw-alias-border-l4, #b9b3a6);
+
+  /* --- текст ------------------------------------------------------------ */
+  --mr-color-text: var(--dsw-alias-label-primary, #141413);
+  --mr-color-text-secondary: var(--dsw-alias-label-secondary, #3e3d39);
+  --mr-color-text-muted: var(--dsw-alias-label-secondary, #5e5d59);
+  --mr-color-icon: var(--dsw-alias-label-tertiary, #6e6c66);
+
+  /* --- акцент ----------------------------------------------------------- */
+  --mr-color-accent: var(--dsw-alias-state-business-primary, #c6613f);
+  --mr-color-accent-hover: color-mix(in srgb, var(--mr-color-accent) 86%, #141413);
+  --mr-color-accent-active: color-mix(in srgb, var(--mr-color-accent) 78%, #141413);
+  --mr-color-accent-ink: color-mix(in srgb, var(--mr-color-accent) 72%, #141413);
+  --mr-color-accent-fill: color-mix(in srgb, var(--mr-color-accent) 82%, #141413);
+  --mr-color-on-accent: #ffffff;
+  --mr-color-accent-soft: color-mix(in srgb, var(--mr-color-accent) 12%, transparent);
+  --mr-color-accent-soft-strong: color-mix(in srgb, var(--mr-color-accent) 20%, transparent);
+
+  /* --- состояния -------------------------------------------------------- */
+  --mr-color-danger: var(--dsw-alias-state-error-primary, #a63a2a);
+  --mr-color-danger-ink: #8e2a1c;
+  --mr-color-danger-soft: color-mix(in srgb, var(--mr-color-danger) 11%, transparent);
+  --mr-color-warning: var(--dsw-alias-state-warn-primary, #a4711f);
+  --mr-color-warning-ink: #7a4e0c;
+  --mr-color-warning-soft: color-mix(in srgb, var(--mr-color-warning) 13%, transparent);
+  --mr-color-success: var(--dsw-alias-state-success-primary, #42734c);
+  --mr-color-success-ink: #2e5b3a;
+  --mr-color-success-soft: color-mix(in srgb, var(--mr-color-success) 12%, transparent);
+
+  /* --- интерактив, фокус, служебные заливки ----------------------------- */
+  --mr-color-focus-ring: var(--mr-color-accent);
+  --mr-color-focus-halo: color-mix(in srgb, var(--mr-color-accent) 22%, transparent);
+  --mr-color-hover: var(--dsw-alias-interactive-bg-hover, rgba(20, 20, 19, 0.05));
+  --mr-color-active: var(--dsw-alias-interactive-bg-active, rgba(20, 20, 19, 0.09));
+  --mr-color-overlay: rgba(20, 20, 19, 0.42);
+  --mr-color-skeleton: var(--dsw-alias-bg-skeleton, rgba(20, 20, 19, 0.06));
+  --mr-color-mark: color-mix(in srgb, var(--mr-color-accent) 24%, transparent);
+  --mr-color-selected: var(--mr-color-accent-soft);
+  --mr-color-danger-hover: color-mix(in srgb, var(--mr-color-danger) 9%, transparent);
+
+  /* --- радиусы ----------------------------------------------------------- */
+  --mr-radius-xs: 4px;
+  --mr-radius-sm: 8px;
+  --mr-radius-md: 10px;
+  --mr-radius-lg: 14px;
+  --mr-radius-pill: 999px;
+
+  /* --- отступы (шаг 4) --------------------------------------------------- */
+  --mr-space-1: 4px;
+  --mr-space-2: 8px;
+  --mr-space-3: 12px;
+  --mr-space-4: 16px;
+  --mr-space-5: 24px;
+  --mr-space-6: 32px;
+
+  /* --- типографика ------------------------------------------------------- */
+  --mr-font-sans: var(--dsw-font-family, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --mr-font-mono: var(--dsw-font-family-mono, var(--ds-font-family-code, ui-monospace, "SFMono-Regular", Consolas, monospace));
+  --mr-text-11: 11px;
+  --mr-text-12: 12px;
+  --mr-text-13: 13px;
+  --mr-text-14: 14px;
+  --mr-text-16: 16px;
+  --mr-text-20: 20px;
+  --mr-leading-tight: 1.25;
+  --mr-leading-snug: 1.35;
+  --mr-leading-normal: 1.5;
+  --mr-leading-relaxed: 1.65;
+  --mr-weight-regular: 400;
+  --mr-weight-medium: 550;
+  --mr-weight-semibold: 620;
+  --mr-weight-bold: 680;
+  --mr-tracking-tight: -0.012em;
+  --mr-tracking-caps: 0.08em;
+
+  /* --- тени -------------------------------------------------------------- */
+  --mr-shadow-xs: 0 1px 1px rgba(20, 20, 19, 0.04);
+  --mr-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.06), 0 2px 6px rgba(20, 20, 19, 0.04);
+  --mr-shadow-md: 0 2px 6px rgba(20, 20, 19, 0.05), 0 6px 18px rgba(20, 20, 19, 0.07);
+  --mr-shadow-lg: 0 18px 48px rgba(20, 20, 19, 0.16);
+  --mr-shadow-focus: 0 0 0 3px var(--mr-color-focus-halo);
+
+  /* --- движение и размеры контролов ------------------------------------- */
+  --mr-ease: cubic-bezier(0.2, 0, 0.2, 1);
+  --mr-duration-fast: 120ms;
+  --mr-duration: 160ms;
+  --mr-duration-slow: 240ms;
+  --mr-focus-width: 2px;
+  --mr-focus-offset: 2px;
+  --mr-control-height: 36px;
+  --mr-control-height-sm: 28px;
+
+  /* --- совместимость со старыми именами (v3 client.js) ------------------- */
+  --mr-bg: var(--mr-color-bg);
+  --mr-surface: var(--mr-color-surface);
+  --mr-sunken: var(--mr-color-surface-3);
+  --mr-line: var(--mr-color-border);
+  --mr-line-soft: var(--mr-color-border-soft);
+  --mr-ink: var(--mr-color-text);
+  --mr-ink-secondary: var(--mr-color-text-secondary);
+  --mr-muted: var(--mr-color-text-muted);
+  --mr-accent: var(--mr-color-accent);
+  --mr-accent-ink: var(--mr-color-accent-ink);
+  --mr-accent-soft: var(--mr-color-accent-soft);
+  --mr-ok: var(--mr-color-success);
+  --mr-warn: var(--mr-color-warning);
+  --mr-bad: var(--mr-color-danger);
+  --mr-ring: var(--mr-color-focus-ring);
+  --mr-radius: var(--mr-radius-lg);
+}
+
+/* ============================================================================
+   Тёмная тема — только токены
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+  :root,
+  .mr-page,
+  .mr-modal {
+    --mr-color-bg: var(--dsw-alias-bg-base, #141312);
+    --mr-color-surface: var(--dsw-alias-settings-card-fill, #1d1c1a);
+    --mr-color-surface-2: var(--dsw-alias-bg-module-platform, #232220);
+    --mr-color-surface-3: #2a2825;
+    --mr-color-inverse-bg: #f3f1ea;
+    --mr-color-inverse-text: #141312;
+
+    --mr-color-border: var(--dsw-alias-border-l2, #37342f);
+    --mr-color-border-soft: var(--dsw-alias-border-l1, #2c2a26);
+    --mr-color-border-strong: var(--dsw-alias-border-l4, #575249);
+
+    --mr-color-text: var(--dsw-alias-label-primary, #f3f1ea);
+    --mr-color-text-secondary: var(--dsw-alias-label-secondary, #d5d1c6);
+    --mr-color-text-muted: var(--dsw-alias-label-secondary, #afaca3);
+    --mr-color-icon: var(--dsw-alias-label-tertiary, #8e8b83);
+
+    --mr-color-accent: var(--dsw-alias-state-business-primary, #e2805c);
+    --mr-color-accent-hover: color-mix(in srgb, var(--mr-color-accent) 88%, #ffffff);
+    --mr-color-accent-active: color-mix(in srgb, var(--mr-color-accent) 94%, #ffffff);
+    --mr-color-accent-ink: color-mix(in srgb, var(--mr-color-accent) 82%, #ffffff);
+    --mr-color-accent-fill: var(--mr-color-accent);
+    --mr-color-on-accent: #1b1410;
+    --mr-color-accent-soft: color-mix(in srgb, var(--mr-color-accent) 17%, transparent);
+    --mr-color-accent-soft-strong: color-mix(in srgb, var(--mr-color-accent) 26%, transparent);
+
+    --mr-color-danger: var(--dsw-alias-state-error-primary, #f0917d);
+    --mr-color-danger-ink: #f4a79a;
+    --mr-color-danger-soft: color-mix(in srgb, var(--mr-color-danger) 16%, transparent);
+    --mr-color-warning: var(--dsw-alias-state-warn-primary, #e3b25e);
+    --mr-color-warning-ink: #f0c878;
+    --mr-color-warning-soft: color-mix(in srgb, var(--mr-color-warning) 16%, transparent);
+    --mr-color-success: var(--dsw-alias-state-success-primary, #93c9a0);
+    --mr-color-success-ink: #a6d9b2;
+    --mr-color-success-soft: color-mix(in srgb, var(--mr-color-success) 16%, transparent);
+
+    --mr-color-focus-halo: color-mix(in srgb, var(--mr-color-accent) 28%, transparent);
+    --mr-color-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.055));
+    --mr-color-active: var(--dsw-alias-interactive-bg-active, rgba(255, 255, 255, 0.09));
+    --mr-color-overlay: rgba(0, 0, 0, 0.62);
+    --mr-color-skeleton: var(--dsw-alias-bg-skeleton, rgba(255, 255, 255, 0.07));
+    --mr-color-mark: color-mix(in srgb, var(--mr-color-accent) 30%, transparent);
+    --mr-color-danger-hover: color-mix(in srgb, var(--mr-color-danger) 14%, transparent);
+
+    --mr-shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.3);
+    --mr-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
+    --mr-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35), 0 10px 24px rgba(0, 0, 0, 0.3);
+    --mr-shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* Принудительная тёмная тема: атрибут на корне или родной атрибут DSH. */
+[data-theme="dark"],
+:root[data-theme="dark"],
+.mr-page[data-theme="dark"],
+.mr-modal[data-theme="dark"],
+body[data-ds-dark-theme] .mr-page,
+body[data-ds-dark-theme] .mr-modal {
+  --mr-color-bg: var(--dsw-alias-bg-base, #141312);
+  --mr-color-surface: var(--dsw-alias-settings-card-fill, #1d1c1a);
+  --mr-color-surface-2: var(--dsw-alias-bg-module-platform, #232220);
+  --mr-color-surface-3: #2a2825;
+  --mr-color-inverse-bg: #f3f1ea;
+  --mr-color-inverse-text: #141312;
+
+  --mr-color-border: var(--dsw-alias-border-l2, #37342f);
+  --mr-color-border-soft: var(--dsw-alias-border-l1, #2c2a26);
+  --mr-color-border-strong: var(--dsw-alias-border-l4, #575249);
+
+  --mr-color-text: var(--dsw-alias-label-primary, #f3f1ea);
+  --mr-color-text-secondary: var(--dsw-alias-label-secondary, #d5d1c6);
+  --mr-color-text-muted: var(--dsw-alias-label-secondary, #afaca3);
+  --mr-color-icon: var(--dsw-alias-label-tertiary, #8e8b83);
+
+  --mr-color-accent: var(--dsw-alias-state-business-primary, #e2805c);
+  --mr-color-accent-hover: color-mix(in srgb, var(--mr-color-accent) 88%, #ffffff);
+  --mr-color-accent-active: color-mix(in srgb, var(--mr-color-accent) 94%, #ffffff);
+  --mr-color-accent-ink: color-mix(in srgb, var(--mr-color-accent) 82%, #ffffff);
+  --mr-color-accent-fill: var(--mr-color-accent);
+  --mr-color-on-accent: #1b1410;
+  --mr-color-accent-soft: color-mix(in srgb, var(--mr-color-accent) 17%, transparent);
+  --mr-color-accent-soft-strong: color-mix(in srgb, var(--mr-color-accent) 26%, transparent);
+
+  --mr-color-danger: var(--dsw-alias-state-error-primary, #f0917d);
+  --mr-color-danger-ink: #f4a79a;
+  --mr-color-danger-soft: color-mix(in srgb, var(--mr-color-danger) 16%, transparent);
+  --mr-color-warning: var(--dsw-alias-state-warn-primary, #e3b25e);
+  --mr-color-warning-ink: #f0c878;
+  --mr-color-warning-soft: color-mix(in srgb, var(--mr-color-warning) 16%, transparent);
+  --mr-color-success: var(--dsw-alias-state-success-primary, #93c9a0);
+  --mr-color-success-ink: #a6d9b2;
+  --mr-color-success-soft: color-mix(in srgb, var(--mr-color-success) 16%, transparent);
+
+  --mr-color-focus-halo: color-mix(in srgb, var(--mr-color-accent) 28%, transparent);
+  --mr-color-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.055));
+  --mr-color-active: var(--dsw-alias-interactive-bg-active, rgba(255, 255, 255, 0.09));
+  --mr-color-overlay: rgba(0, 0, 0, 0.62);
+  --mr-color-skeleton: var(--dsw-alias-bg-skeleton, rgba(255, 255, 255, 0.07));
+  --mr-color-mark: color-mix(in srgb, var(--mr-color-accent) 30%, transparent);
+  --mr-color-danger-hover: color-mix(in srgb, var(--mr-color-danger) 14%, transparent);
+
+  --mr-shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.3);
+  --mr-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --mr-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35), 0 10px 24px rgba(0, 0, 0, 0.3);
+  --mr-shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.55);
+}
+
+/* Принудительно светлая тема — перебивает системную тёмную. */
+[data-theme="light"],
+:root[data-theme="light"],
+.mr-page[data-theme="light"],
+.mr-modal[data-theme="light"] {
+  --mr-color-bg: var(--dsw-alias-bg-base, #faf9f5);
+  --mr-color-surface: var(--dsw-alias-settings-card-fill, #ffffff);
+  --mr-color-surface-2: var(--dsw-alias-bg-module-platform, #f4f2ec);
+  --mr-color-surface-3: #efebe1;
+  --mr-color-inverse-bg: #262421;
+  --mr-color-inverse-text: #faf9f5;
+
+  --mr-color-border: var(--dsw-alias-border-l2, #e5dfd2);
+  --mr-color-border-soft: var(--dsw-alias-border-l1, #eee9de);
+  --mr-color-border-strong: var(--dsw-alias-border-l4, #b9b3a6);
+
+  --mr-color-text: var(--dsw-alias-label-primary, #141413);
+  --mr-color-text-secondary: var(--dsw-alias-label-secondary, #3e3d39);
+  --mr-color-text-muted: var(--dsw-alias-label-secondary, #5e5d59);
+  --mr-color-icon: var(--dsw-alias-label-tertiary, #6e6c66);
+
+  --mr-color-accent: var(--dsw-alias-state-business-primary, #c6613f);
+  --mr-color-accent-hover: color-mix(in srgb, var(--mr-color-accent) 86%, #141413);
+  --mr-color-accent-active: color-mix(in srgb, var(--mr-color-accent) 78%, #141413);
+  --mr-color-accent-ink: color-mix(in srgb, var(--mr-color-accent) 72%, #141413);
+  --mr-color-accent-fill: color-mix(in srgb, var(--mr-color-accent) 82%, #141413);
+  --mr-color-on-accent: #ffffff;
+  --mr-color-accent-soft: color-mix(in srgb, var(--mr-color-accent) 12%, transparent);
+  --mr-color-accent-soft-strong: color-mix(in srgb, var(--mr-color-accent) 20%, transparent);
+
+  --mr-color-danger: var(--dsw-alias-state-error-primary, #a63a2a);
+  --mr-color-danger-ink: #8e2a1c;
+  --mr-color-danger-soft: color-mix(in srgb, var(--mr-color-danger) 11%, transparent);
+  --mr-color-warning: var(--dsw-alias-state-warn-primary, #a4711f);
+  --mr-color-warning-ink: #7a4e0c;
+  --mr-color-warning-soft: color-mix(in srgb, var(--mr-color-warning) 13%, transparent);
+  --mr-color-success: var(--dsw-alias-state-success-primary, #42734c);
+  --mr-color-success-ink: #2e5b3a;
+  --mr-color-success-soft: color-mix(in srgb, var(--mr-color-success) 12%, transparent);
+
+  --mr-color-focus-ring: var(--mr-color-accent);
+  --mr-color-focus-halo: color-mix(in srgb, var(--mr-color-accent) 22%, transparent);
+  --mr-color-hover: var(--dsw-alias-interactive-bg-hover, rgba(20, 20, 19, 0.05));
+  --mr-color-active: var(--dsw-alias-interactive-bg-active, rgba(20, 20, 19, 0.09));
+  --mr-color-overlay: rgba(20, 20, 19, 0.42);
+  --mr-color-skeleton: var(--dsw-alias-bg-skeleton, rgba(20, 20, 19, 0.06));
+  --mr-color-mark: color-mix(in srgb, var(--mr-color-accent) 24%, transparent);
+  --mr-color-danger-hover: color-mix(in srgb, var(--mr-color-danger) 9%, transparent);
+
+  --mr-shadow-xs: 0 1px 1px rgba(20, 20, 19, 0.04);
+  --mr-shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.06), 0 2px 6px rgba(20, 20, 19, 0.04);
+  --mr-shadow-md: 0 2px 6px rgba(20, 20, 19, 0.05), 0 6px 18px rgba(20, 20, 19, 0.07);
+  --mr-shadow-lg: 0 18px 48px rgba(20, 20, 19, 0.16);
+}
