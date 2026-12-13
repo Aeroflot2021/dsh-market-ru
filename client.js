@@ -627,6 +627,9 @@ window.__ModuleLoader__.load({
       const wrapped = async function (input, init) {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input?.url ?? ''
         const response = await original.call(window, input, init)
+        // Главный выключатель должен гасить и перехват каталога — иначе
+        // «Русификация выключена» продолжает переводить рынок.
+        if (state.settings.enabled === false) return response
         if (!/\/dsh-market\/(registry|installed)\b/.test(url)) return response
         try {
           const text = await response.clone().text()
@@ -790,10 +793,10 @@ window.__ModuleLoader__.load({
         sections: {
           general: 'Общие',
           translate: 'Перевод',
-          providers: 'Провайдеры',
-          search: 'Русский поиск',
+          providers: 'Переводчик',
+          search: 'Поиск',
           security: 'Безопасность',
-          cache: 'Кэш и данные',
+          cache: 'Кэш',
           stats: 'Статистика',
           about: 'О программе',
         },
@@ -833,7 +836,7 @@ window.__ModuleLoader__.load({
           engineHint: 'Первый движок, к которому обращается плагин.',
         },
         providers: {
-          title: 'Провайдеры',
+          title: 'Переводчик',
           lead: 'Движки перевода, резервная цепочка и проверка соединения.',
           chain: 'Резервная цепочка',
           chainHint: 'Если основной движок не ответил, плагин пробует эти по очереди.',
@@ -854,7 +857,7 @@ window.__ModuleLoader__.load({
           testFail: 'не отвечает',
         },
         search: {
-          title: 'Русский поиск',
+          title: 'Поиск',
           lead: 'Поиск плагинов по-русски: синонимы, категории и подсветка.',
           enabled: 'Русскоязычный поиск',
           enabledHint: 'Позволяет искать «генерация изображений» и находить плагины про image generation.',
@@ -866,6 +869,7 @@ window.__ModuleLoader__.load({
           empty: 'Ничего не нашлось. Попробуйте другой запрос или снимите фильтр категории.',
           hint: 'Ищем по названию, описанию, категориям и заявленным возможностям.',
           results: 'Результаты',
+          found: 'Найдено',
           synonymsCount: 'Синонимов в словаре',
           categoriesCount: 'Категорий',
         },
@@ -877,10 +881,18 @@ window.__ModuleLoader__.load({
           badges: 'Показывать отметку риска в карточках',
           badgesHint: '🟢 низкий / 🟡 внимание / 🔴 опасно / ⚪ нет данных.',
           legend: 'Как читать уровни',
+          scanTitle: 'Проверить плагин',
+          scanHint: 'Вставьте owner/repo или ссылку на GitHub — плагин проверит метаданные и исходники.',
+          scanPlaceholder: 'owner/repo или https://github.com/owner/repo',
+          scanButton: 'Проверить',
+          report: 'Отчёт',
+          noFindings: 'Опасных признаков не найдено. Это не гарантия безопасности — см. ограничения.',
+          checkedFiles: 'Проверенные файлы',
+          factsTitle: 'Что известно',
           limit: 'Статический анализ не гарантирует безопасность: он видит только публичные метаданные и несколько файлов.',
         },
         cache: {
-          title: 'Кэш и данные',
+          title: 'Кэш',
           lead: 'Сколько занимает кэш переводов и где лежат файлы.',
           entries: 'Переводов в выученном кэше',
           bundled: 'Строк в кураторском словаре',
@@ -1010,6 +1022,7 @@ window.__ModuleLoader__.load({
           empty: 'Nothing found. Try another query or clear the category filter.',
           hint: 'Searches names, descriptions, categories and declared capabilities.',
           results: 'Results',
+          found: 'Found',
           synonymsCount: 'Synonym groups',
           categoriesCount: 'Categories',
         },
@@ -1021,6 +1034,14 @@ window.__ModuleLoader__.load({
           badges: 'Show risk badge on cards',
           badgesHint: '🟢 low / 🟡 attention / 🔴 dangerous / ⚪ no data.',
           legend: 'How to read levels',
+          scanTitle: 'Scan a plugin',
+          scanHint: 'Paste owner/repo or a GitHub link — the plugin checks metadata and sources.',
+          scanPlaceholder: 'owner/repo or https://github.com/owner/repo',
+          scanButton: 'Scan',
+          report: 'Report',
+          noFindings: 'No risky signs found. This is not a guarantee — see limitations.',
+          checkedFiles: 'Checked files',
+          factsTitle: 'Known facts',
           limit: 'Static analysis is not a guarantee: it only sees public metadata and a few files.',
         },
         cache: {
@@ -1162,7 +1183,10 @@ window.__ModuleLoader__.load({
         disabled: disabled || false,
       }, children)
 
-    const Badge = ({ kind = 'muted', children }) => h('span', { className: `mr-badge${kind === 'muted' ? '' : ` mr-badge--${kind}`}` }, children)
+    const Badge = ({ kind = 'muted', children }) => {
+      const tone = kind ?? 'muted'
+      return h('span', { className: `mr-badge${tone === 'muted' ? '' : ` mr-badge--${tone}`}` }, children)
+    }
 
     const Spinner = () => h('span', { className: 'mr-spin', 'aria-hidden': 'true' })
 
@@ -1222,10 +1246,20 @@ window.__ModuleLoader__.load({
       const setField = (id, key, value) => setDrafts((current) => ({ ...current, [id]: { ...(current[id] ?? {}), [key]: value } }))
       const current = (id, key) => (drafts[id]?.[key] ?? providers?.[id]?.[key] ?? '')
       const test = async (id) => {
+        // Проверяем именно то, что сейчас в полях, а не сохранённый конфиг:
+        // иначе «ключ неверный» нельзя проверить, не сохранив его.
+        const draft = {}
+        const fields = meta?.providers?.[id]?.fields ?? []
+        for (const field of fields) {
+          if (drafts[id]?.[field.key] !== undefined) draft[field.key] = drafts[id][field.key]
+        }
         setBusy((value) => ({ ...value, [id]: true }))
-        const { ok, body } = await postJson(API.engineTest, { id }).catch(() => ({ ok: false, body: null }))
-        setBusy((value) => ({ ...value, [id]: false }))
-        setResults((value) => ({ ...value, [id]: ok && body ? body : { ok: false, error: 'no response' } }))
+        try {
+          const { ok, body } = await postJson(API.engineTest, { id, config: draft }).catch(() => ({ ok: false, body: null }))
+          setResults((value) => ({ ...value, [id]: ok && body ? body : { ok: false, error: 'no response' } }))
+        } finally {
+          setBusy((value) => ({ ...value, [id]: false }))
+        }
       }
       const save = async (id) => {
         const draft = drafts[id]
@@ -1330,21 +1364,27 @@ window.__ModuleLoader__.load({
           alive = false
         }
       }, [])
+      const runSearch = React.useCallback(async (value) => {
+        if (!value) return
+        setBusy(true)
+        try {
+          const items = await searchPlugins(value, chosen, 'relevance')
+          setResults(items)
+        } catch {
+          setResults([])
+        } finally {
+          setBusy(false)
+        }
+      }, [chosen])
       React.useEffect(() => {
         const value = query.trim()
-        if (value.length < 2) {
+        if (!value) {
           setResults(null)
           return undefined
         }
-        setBusy(true)
-        const timer = setTimeout(() => {
-          searchPlugins(value, chosen, 'relevance')
-            .then((items) => setResults(items))
-            .catch(() => setResults([]))
-            .finally(() => setBusy(false))
-        }, 220)
+        const timer = setTimeout(() => { runSearch(value) }, 220)
         return () => clearTimeout(timer)
-      }, [query, chosen])
+      }, [query, runSearch])
       const toggleCategory = (id) => setChosen((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
       return h('div', null,
         h('header', { className: 'mr-header' }, h('h1', null, t('search', 'title')), h('p', null, t('search', 'lead'))),
@@ -1356,7 +1396,12 @@ window.__ModuleLoader__.load({
           h(Row, { name: t('search', 'highlight'), hint: t('search', 'highlightHint') },
             h(Switch, { checked: settings.searchHighlight !== false, onChange: (value) => setSetting('searchHighlight', value), label: t('search', 'highlight') }))),
         h(Card, { title: t('search', 'results'), sub: t('search', 'hint') },
-          h(TextInput, { value: query, placeholder: t('search', 'placeholder'), onChange: setQuery }),
+          h(TextInput, {
+            value: query,
+            placeholder: t('search', 'placeholder'),
+            onChange: setQuery,
+            onKeyDown: (event) => { if (event.key === 'Enter') runSearch(query.trim()) },
+          }),
           h('div', { className: 'mr-chip-row' }, categories.map((category) => h('button', {
             key: category.id,
             type: 'button',
@@ -1368,6 +1413,8 @@ window.__ModuleLoader__.load({
             h(Stat, { value: fmtNumber(meta.groups), label: t('search', 'synonymsCount') }),
             h(Stat, { value: fmtNumber(meta.categories), label: t('search', 'categoriesCount') })),
           busy ? h('div', { style: { padding: '14px 0' } }, h(Spinner)) : null,
+          results === null || results.length === 0 ? null
+            : h('div', { className: 'mr-note', style: { margin: '10px 0' } }, `${t('search', 'found')}: ${fmtNumber(results.length)}`),
           results === null ? null : results.length === 0
             ? h(Empty, null, t('search', 'empty'))
             : results.map(({ doc, matchedTerms }) => h('article', { className: 'mr-result', key: doc.rawName },
@@ -1382,26 +1429,90 @@ window.__ModuleLoader__.load({
                 doc.cats.length ? h('span', null, doc.cats.map((category) => category.label ?? category.id).join(', ')) : null)))))
     }
 
-    const SecurityTab = ({ settings, meta, setSetting, t }) => h('div', null,
-      h('header', { className: 'mr-header' }, h('h1', null, t('security', 'title')), h('p', null, t('security', 'lead'))),
-      h(Card, null,
-        h(Row, { name: t('security', 'enabled'), hint: t('security', 'enabledHint') },
-          h(Switch, { checked: settings.security !== false, onChange: (value) => setSetting('security', value), label: t('security', 'enabled') })),
-        h(Row, { name: t('security', 'badges'), hint: t('security', 'badgesHint'), last: true },
-          h(Switch, { checked: settings.securityBadges !== false, onChange: (value) => setSetting('securityBadges', value), label: t('security', 'badges') }))),
-      h(Card, { title: t('security', 'legend') },
-        h(Row, { name: '🟢 low' }, h('span', { className: 'mr-note' }, meta?.levels?.low?.hint ?? '')),
-        h(Row, { name: '🟡 attention' }, h('span', { className: 'mr-note' }, meta?.levels?.attention?.hint ?? '')),
-        h(Row, { name: '🔴 dangerous' }, h('span', { className: 'mr-note' }, meta?.levels?.dangerous?.hint ?? '')),
-        h(Row, { name: '⚪ unknown' }, h('span', { className: 'mr-note' }, meta?.levels?.unknown?.hint ?? ''))),
-      h('div', { className: 'mr-note' }, t('security', 'limit')))
+    const SecurityTab = ({ settings, setSetting, t }) => {
+      const [query, setQuery] = React.useState('')
+      const [report, setReport] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const scan = async () => {
+        const value = query.trim()
+        if (!value) return
+        setBusy(true)
+        try {
+          const match = value.match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i) ?? value.match(/^([\w.-]+)\/([\w.-]+)$/)
+          const owner = match ? match[1] : ''
+          const name = match ? match[2].replace(/\.git$/, '') : value
+          const plugin = { name, owner: owner || undefined, url: owner ? `https://github.com/${owner}/${name}` : '' }
+          const { ok, body } = await postJson(API.security, { plugin })
+          setReport(ok && body ? body : { level: 'unknown', error: true, findings: [], facts: [], limitations: [], files: [] })
+        } catch {
+          setReport({ level: 'unknown', error: true, findings: [], facts: [], limitations: [], files: [] })
+        } finally {
+          setBusy(false)
+        }
+      }
+      const kind = report?.level === 'low' ? 'ok' : report?.level === 'attention' ? 'warn' : report?.level === 'dangerous' ? 'bad' : null
+      const findings = Array.isArray(report?.findings) ? report.findings : []
+      const limitations = Array.isArray(report?.limitations) ? report.limitations : []
+      const facts = Array.isArray(report?.facts) ? report.facts : []
+      const files = Array.isArray(report?.files) ? report.files : []
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('security', 'title')), h('p', null, t('security', 'lead'))),
+        h(Card, null,
+          h(Row, { name: t('security', 'enabled'), hint: t('security', 'enabledHint') },
+            h(Switch, { checked: settings.security !== false, onChange: (value) => setSetting('security', value), label: t('security', 'enabled') })),
+          h(Row, { name: t('security', 'badges'), hint: t('security', 'badgesHint'), last: true },
+            h(Switch, { checked: settings.securityBadges !== false, onChange: (value) => setSetting('securityBadges', value), label: t('security', 'badges') }))),
+        h(Card, { title: t('security', 'scanTitle'), sub: t('security', 'scanHint') },
+          h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
+            h(TextInput, {
+              value: query,
+              placeholder: t('security', 'scanPlaceholder'),
+              onChange: setQuery,
+              onKeyDown: (event) => { if (event.key === 'Enter') scan() },
+              style: { flex: '1 1 320px' },
+            }),
+            h(Button, { kind: 'primary', onClick: scan, disabled: busy || !query.trim() }, busy ? t('providers', 'testing') : t('security', 'scanButton'))),
+          report === null ? null : h('div', { style: { marginTop: '16px' } },
+            h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+              h(Badge, { kind }, report.label ?? report.level ?? 'unknown'),
+              report.repo ? h('span', { className: 'mr-code' }, report.repo) : null,
+              report.checkedAt ? h('span', { className: 'mr-note' }, new Date(report.checkedAt).toLocaleString('ru-RU')) : null),
+            report.hint ? h('div', { className: 'mr-note', style: { marginTop: '6px' } }, report.hint) : null,
+            findings.length === 0
+              ? h('div', { className: 'mr-note', style: { marginTop: '10px' } }, t('security', 'noFindings'))
+              : h('div', { style: { marginTop: '10px' } }, findings.map((item, index) => h('div', {
+                key: `${item.code ?? 'finding'}-${index}`,
+                style: { padding: '10px 0', borderTop: index ? '1px solid var(--mr-border)' : 'none' },
+              },
+                h('div', { style: { fontWeight: 600, fontSize: '13px' } }, `${item.severity === 'dangerous' ? '🔴' : item.severity === 'attention' ? '🟡' : '🟢'} ${item.title ?? item.code ?? ''}`),
+                item.details ? h('div', { className: 'mr-note' }, item.details) : null,
+                item.evidence ? h('code', { className: 'mr-code', style: { display: 'block', marginTop: '4px', wordBreak: 'break-all' } }, String(item.evidence)) : null,
+                item.source ? h('div', { className: 'mr-note', style: { marginTop: '2px' } }, item.source) : null))),
+            facts.length ? h('div', { style: { marginTop: '12px' } },
+              h('div', { className: 'mr-card-sub' }, t('security', 'factsTitle')),
+              facts.map((fact, index) => h('div', { key: index, className: 'mr-note' }, `• ${fact}`))) : null,
+            files.length ? h('div', { style: { marginTop: '10px' } },
+              h('div', { className: 'mr-card-sub' }, t('security', 'checkedFiles')),
+              h('div', { className: 'mr-code' }, files.map((file) => file.path ?? String(file)).join(', '))) : null,
+            limitations.length ? h('div', { style: { marginTop: '12px' } },
+              limitations.map((text, index) => h('div', { key: index, className: 'mr-note' }, text))) : null)),
+        h(Card, { title: t('security', 'legend') },
+          h(Row, { name: '🟢 low' }, h('span', { className: 'mr-note' }, t('security', 'badgesHint'))),
+          h(Row, { name: '🟡 attention' }, h('span', { className: 'mr-note' }, 'Требует внимания: заявленные возможности выходят за пределы безопасного.')),
+          h(Row, { name: '🔴 dangerous' }, h('span', { className: 'mr-note' }, 'Опасные признаки: запуск shell, запись в системные пути, утечка секретов.')),
+          h(Row, { name: '⚪ unknown' }, h('span', { className: 'mr-note' }, 'Данных не хватило: исходники не проверялись.'))),
+        h('div', { className: 'mr-note' }, t('security', 'limit')))
+    }
 
     const CacheTab = ({ stats, t }) => {
       const [busy, setBusy] = React.useState(false)
       const clear = async () => {
         setBusy(true)
-        await clearCache()
-        setBusy(false)
+        try {
+          await clearCache()
+        } finally {
+          setBusy(false)
+        }
       }
       return h('div', null,
         h('header', { className: 'mr-header' }, h('h1', null, t('cache', 'title')), h('p', null, t('cache', 'lead'))),

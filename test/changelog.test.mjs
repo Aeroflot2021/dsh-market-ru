@@ -120,8 +120,9 @@ test('parseChangelog понимает разные форматы заголов
 - ещё не выпущено
 `
   const releases = parseChangelog(text)
-  assert.deepEqual(releases.map((release) => release.version), ['3.0.0', '2.1.0', '4.1.2', '1.0.0'])
-  assert.deepEqual(releases.map((release) => release.date), ['2026-04-01', '2026-03-01', '2026-02-01', null])
+  // Список отдаётся по убыванию semver, а не в порядке появления в файле.
+  assert.deepEqual(releases.map((release) => release.version), ['4.1.2', '3.0.0', '2.1.0', '1.0.0'])
+  assert.deepEqual(releases.map((release) => release.date), ['2026-02-01', '2026-04-01', '2026-03-01', null])
 
   // «## Unreleased» не считается релизом, но его пункты попадают к предыдущему.
   assert.equal(releases.length, 4)
