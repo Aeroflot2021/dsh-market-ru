@@ -956,6 +956,17 @@ window.__ModuleLoader__.load({
           noReleases: 'История пока пуста.',
           author: 'Автор',
           authorValue: 'Sonnet360',
+          backup: 'Настройки',
+          backupHint: 'Сохраните настройки в файл, перенесите на другой компьютер или сбросьте к значениям по умолчанию.',
+          export: 'Сохранить в файл',
+          import: 'Загрузить из файла',
+          resetSettings: 'Сбросить настройки',
+          resetConfirm: 'Сбросить все настройки русификации к значениям по умолчанию?',
+          exportDone: 'Файл с настройками сохранён.',
+          importDone: 'Настройки загружены и применены.',
+          importFailed: 'Не удалось загрузить настройки',
+          importInvalid: 'Файл не похож на настройки русификации',
+          resetDone: 'Настройки сброшены к значениям по умолчанию.',
         },
         saveError: 'Не удалось сохранить настройку',
         loading: 'Загрузка…',
@@ -1109,6 +1120,17 @@ window.__ModuleLoader__.load({
           noReleases: 'No history yet.',
           author: 'Author',
           authorValue: 'Sonnet360',
+          backup: 'Settings',
+          backupHint: 'Save settings to a file, move them to another computer, or reset them to defaults.',
+          export: 'Save to file',
+          import: 'Load from file',
+          resetSettings: 'Reset settings',
+          resetConfirm: 'Reset all Russification settings to defaults?',
+          exportDone: 'Settings file saved.',
+          importDone: 'Settings loaded and applied.',
+          importFailed: 'Could not load settings',
+          importInvalid: 'This file does not look like Russification settings',
+          resetDone: 'Settings reset to defaults.',
         },
         saveError: 'Could not save the setting',
         loading: 'Loading…',
@@ -1321,6 +1343,7 @@ window.__ModuleLoader__.load({
           h('select', {
             className: 'mr-select',
             value: settings.engine ?? 'google',
+            title: meta?.engines?.[settings.engine] ?? '',
             onChange: (event) => setSetting('engine', event.target.value),
           }, ids.map((id) => h('option', { value: id, key: id }, meta.engines[id])))),
         h(Card, { title: t('providers', 'chain'), sub: t('providers', 'chainHint') },
@@ -1364,9 +1387,9 @@ window.__ModuleLoader__.load({
                 autoComplete: 'off',
                 onChange: (value) => form.setField(id, field.key, value),
               }))),
-            h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' } },
-              h(Button, { kind: 'primary', onClick: () => form.save(id), disabled: !form.drafts[id] }, t('providers', 'save') ?? 'Save'),
-              h(Button, { onClick: () => form.test(id), disabled: Boolean(form.busy[id]) }, form.busy[id] ? t('providers', 'testing') : t('providers', 'test'))))
+          h('div', { className: 'mr-btn-row' },
+            h(Button, { kind: 'primary', onClick: () => form.save(id), disabled: !form.drafts[id] }, t('providers', 'save') ?? 'Save'),
+            h(Button, { onClick: () => form.test(id), disabled: Boolean(form.busy[id]) }, form.busy[id] ? t('providers', 'testing') : t('providers', 'test'))))
         }))
     }
 
@@ -1588,10 +1611,12 @@ window.__ModuleLoader__.load({
           h(Button, { kind: 'danger', onClick: reset, disabled: busy }, t('stats', 'reset'))))
     }
 
-    const AboutTab = ({ stats, t }) => {
+    const AboutTab = ({ stats, t, onReload }) => {
       const [check, setCheck] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [releases, setReleases] = React.useState(null)
+      const [notice, setNotice] = React.useState('')
+      const fileRef = React.useRef(null)
       React.useEffect(() => {
         request(API.releases).then(({ ok, body }) => {
           if (ok && body) setReleases(body.releases ?? [])
@@ -1603,6 +1628,48 @@ window.__ModuleLoader__.load({
         setBusy(false)
         setCheck(ok && body ? body : { error: true })
       }
+      const exportSettings = () => {
+        try {
+          const blob = new Blob([JSON.stringify(state.settings, null, 2)], { type: 'application/json' })
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = 'dsh-market-ru-settings.json'
+          document.body.appendChild(link)
+          link.click()
+          link.remove()
+          setTimeout(() => URL.revokeObjectURL(url), 1000)
+          setNotice(t('about', 'exportDone'))
+        } catch (cause) {
+          setNotice(`${t('failed')}: ${String(cause?.message ?? cause)}`)
+        }
+      }
+      const importSettings = async (event) => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (!file) return
+        try {
+          const parsed = JSON.parse(await file.text())
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(t('about', 'importInvalid'))
+          const { ok } = await postJson(API.settings, { patch: parsed })
+          if (!ok) throw new Error(t('about', 'importFailed'))
+          if (typeof onReload === 'function') await onReload()
+          setNotice(t('about', 'importDone'))
+        } catch (cause) {
+          setNotice(`${t('about', 'importFailed')}: ${String(cause?.message ?? cause)}`)
+        }
+      }
+      const resetAll = async () => {
+        if (typeof window.confirm === 'function' && !window.confirm(t('about', 'resetConfirm'))) return
+        try {
+          const { ok } = await postJson(API.settings, { reset: true })
+          if (!ok) throw new Error(t('failed'))
+          if (typeof onReload === 'function') await onReload()
+          setNotice(t('about', 'resetDone'))
+        } catch (cause) {
+          setNotice(`${t('failed')}: ${String(cause?.message ?? cause)}`)
+        }
+      }
       return h('div', null,
         h('header', { className: 'mr-header' }, h('h1', null, t('about', 'title')), h('p', null, t('about', 'lead'))),
         h(Card, null,
@@ -1611,6 +1678,19 @@ window.__ModuleLoader__.load({
           h(Row, { name: t('about', 'license') }, h('span', { className: 'mr-note' }, 'MIT')),
           h(Row, { name: t('about', 'repo'), last: true },
             h('a', { className: 'mr-btn mr-btn--sm', href: 'https://github.com/Sonnet360/dsh-market-ru', target: '_blank', rel: 'noreferrer noopener' }, 'GitHub'))),
+        h(Card, { title: t('about', 'backup'), sub: t('about', 'backupHint') },
+          h('div', { className: 'mr-btn-row' },
+            h(Button, { onClick: exportSettings }, t('about', 'export')),
+            h(Button, { onClick: () => fileRef.current?.click() }, t('about', 'import')),
+            h(Button, { kind: 'danger', onClick: resetAll }, t('about', 'resetSettings'))),
+          h('input', {
+            ref: fileRef,
+            type: 'file',
+            accept: 'application/json,.json',
+            style: { display: 'none' },
+            onChange: importSettings,
+          }),
+          notice ? h('div', { className: 'mr-note', style: { marginTop: '10px' } }, notice) : null),
         h(Card, { title: t('about', 'check') },
           h(Button, { kind: 'primary', onClick: runCheck, disabled: busy }, busy ? t('about', 'checking') : t('about', 'check')),
           check ? h('div', { className: 'mr-note', style: { marginTop: '10px' } },
@@ -1715,6 +1795,20 @@ window.__ModuleLoader__.load({
         refreshStats()
       }, [refreshStats])
 
+      const reloadSettings = React.useCallback(async () => {
+        try {
+          const { ok, body } = await request(API.settings)
+          if (ok && body?.settings) {
+            state.settings = { ...FALLBACK_SETTINGS, ...body.settings }
+            setSettings({ ...state.settings })
+            setMeta(body)
+            refreshStats()
+          }
+        } catch {
+          // при сбое сети оставляем прежнее состояние — это безопасно
+        }
+      }, [refreshStats])
+
       const t = (group, key) => {
         const dict = T()
         if (group && dict[group] && typeof dict[group][key] === 'string') return dict[group][key]
@@ -1763,7 +1857,7 @@ window.__ModuleLoader__.load({
                 tab === 'security' ? h(SecurityTab, { settings, meta, setSetting, t }) : null,
                 tab === 'cache' ? h(CacheTab, { stats, t }) : null,
                 tab === 'stats' ? h(StatsTab, { stats, t, onRefresh: refreshStats }) : null,
-                tab === 'about' ? h(AboutTab, { stats, t }) : null)))
+                tab === 'about' ? h(AboutTab, { stats, t, onReload: reloadSettings }) : null)))
     }
 
     /* ------------------------------------------------------------------ */
