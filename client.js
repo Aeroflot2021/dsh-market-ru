@@ -13,6 +13,12 @@ window.__ModuleLoader__.load({
     const API = {
       cache: '/market-ru/cache',
       settings: '/market-ru/settings',
+      settingsExport: '/market-ru/settings/export',
+      settingsImport: '/market-ru/settings/import',
+      settingsValidate: '/market-ru/settings/validate',
+      settingsReset: '/market-ru/settings/reset',
+      dictionaryExport: '/market-ru/dictionary/export',
+      dictionaryImport: '/market-ru/dictionary/import',
       stats: '/market-ru/stats',
       translate: '/market-ru/translate',
       engineTest: '/market-ru/engine-test',
@@ -43,6 +49,17 @@ window.__ModuleLoader__.load({
       securityBadges: true,
       animations: true,
       autoLocale: true,
+      schemaVersion: 2,
+      translationMode: 'translated',
+      favorites: [],
+      searchHistory: [],
+      searchHistoryEnabled: true,
+      searchHistoryLimit: 20,
+      typoTolerance: true,
+      morphology: true,
+      protectTerms: true,
+      dictionaryEnabled: true,
+      userDictionary: {},
     }
 
     const BATCH = 20
@@ -102,6 +119,27 @@ window.__ModuleLoader__.load({
       return word.replace(/(иями|ями|ами|ов|ев|ей|ий|ый|ая|ое|ые|ых|их|ую|юю|а|я|ы|и|е|у|о)$/u, '')
     }
 
+    /** Расстояние Левенштейна с ранним выходом: для поиска с опечатками. */
+    const distance = (left, right, max) => {
+      const a = String(left ?? '')
+      const b = String(right ?? '')
+      if (a === b) return 0
+      if (Math.abs(a.length - b.length) > max) return max + 1
+      let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+      for (let row = 1; row <= a.length; row += 1) {
+        const current = [row]
+        let best = row
+        for (let column = 1; column <= b.length; column += 1) {
+          const cost = a[row - 1] === b[column - 1] ? 0 : 1
+          current[column] = Math.min(previous[column] + 1, current[column - 1] + 1, previous[column - 1] + cost)
+          best = Math.min(best, current[column])
+        }
+        if (best > max) return max + 1
+        previous = current
+      }
+      return previous[b.length]
+    }
+
     const request = async (path, options) => {
       const response = await fetch(path, { cache: 'no-store', ...(options ?? {}) })
       const text = await response.text()
@@ -120,6 +158,43 @@ window.__ModuleLoader__.load({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload ?? {}),
       })
+
+    /* Файлы: экспорт и импорт делаются браузерными примитивами, без IPC. */
+
+    const saveFile = (name, text, type = 'application/json') => {
+      const blob = new Blob([text], { type })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = name
+      link.rel = 'noopener'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 4000)
+    }
+
+    const pickFile = (accept = '.json,application/json') =>
+      new Promise((resolve) => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = accept
+        input.style.position = 'fixed'
+        input.style.left = '-9999px'
+        input.addEventListener('change', () => {
+          const file = input.files?.[0] ?? null
+          input.remove()
+          resolve(file)
+        })
+        input.addEventListener('cancel', () => {
+          input.remove()
+          resolve(null)
+        })
+        document.body.appendChild(input)
+        input.click()
+      })
+
+    const stamp = () => new Date().toISOString().slice(0, 10)
 
     /* ------------------------------------------------------------------ */
     /* Стили: палитра берётся из темы DSH, фолбэки — для старого ядра.     */
@@ -438,6 +513,27 @@ window.__ModuleLoader__.load({
       animation: mr-rise .16s ease-out;
     }
     .mr-toast--bad { background: #7e2f22; color: #fff; }
+    .mr-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+    .mr-input-row { display: flex; gap: 8px; align-items: center; }
+    .mr-input-row > input, .mr-input-row .mr-input { flex: 1 1 auto; min-width: 0; }
+    .mr-select--short { width: auto; min-width: 88px; }
+    .mr-chip--ghost { opacity: .72; }
+    .mr-star { margin-left: auto; border: 0; background: transparent; font-size: 18px; line-height: 1; color: var(--mr-accent, #d97757); cursor: pointer; padding: 2px 8px; border-radius: 8px; flex: 0 0 auto; }
+    .mr-star:hover { background: var(--mr-accent-weak, rgba(217, 119, 87, .12)); }
+    .mr-dict-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+    .mr-dict-arrow { color: var(--mr-muted, #8a867c); }
+    .mr-dict-list, .mr-fav-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .mr-dict-item, .mr-fav-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--mr-sunken, #f4f1ea); }
+    .mr-dict-src, .mr-dict-dst, .mr-fav-name { overflow-wrap: anywhere; min-width: 0; }
+    .mr-dict-src { flex: 0 1 42%; color: var(--mr-muted, #8a867c); }
+    .mr-dict-dst { flex: 1 1 auto; }
+    .mr-fav-star { color: var(--mr-accent, #d97757); flex: 0 0 auto; }
+    .mr-dict-remove, .mr-fav-remove { margin-left: auto; border: 0; background: transparent; cursor: pointer; color: var(--mr-muted, #8a867c); padding: 2px 6px; border-radius: 6px; flex: 0 0 auto; }
+    .mr-dict-remove:hover, .mr-fav-remove:hover { background: rgba(0, 0, 0, .06); }
+    @media (max-width: 720px) {
+      .mr-dict-form { grid-template-columns: 1fr; }
+      .mr-dict-arrow { display: none; }
+    }
     .mr-noanim, .mr-noanim * { animation: none !important; transition: none !important; }
     @keyframes mr-rot { to { transform: rotate(360deg); } }
     @keyframes mr-rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -537,6 +633,60 @@ window.__ModuleLoader__.load({
       return ok
     }
 
+    /* --- пользовательские данные: избранное, история, словарь ------------- */
+
+    const pluginKey = (plugin) => (typeof plugin === 'string' ? plugin : plugin?.name ?? '')
+
+    const favoritesList = () => (Array.isArray(state.settings.favorites) ? state.settings.favorites : [])
+    const favoritesSet = () => new Set(favoritesList().map((value) => String(value).toLowerCase()))
+    const isFavorite = (plugin) => favoritesSet().has(String(pluginKey(plugin)).toLowerCase())
+
+    /** Избранное хранится в настройках профиля: переживает обновление плагина. */
+    const toggleFavorite = async (plugin) => {
+      const key = String(pluginKey(plugin)).trim()
+      if (!key) return false
+      const current = favoritesList()
+      const exists = current.some((value) => value.toLowerCase() === key.toLowerCase())
+      const next = exists ? current.filter((value) => value.toLowerCase() !== key.toLowerCase()) : [...current, key].slice(-1000)
+      const ok = await saveSettings({ favorites: next })
+      if (!ok) {
+        toast(T().saveError, true)
+        return false
+      }
+      toast(exists ? T().favoritesRemoved : T().favoritesAdded)
+      return true
+    }
+
+    /** История поиска — только в профиле, никуда не отправляется. */
+    const addHistory = async (query) => {
+      if (!state.settings.searchHistoryEnabled) return
+      const value = String(query ?? '').trim().replace(/\s+/g, ' ')
+      if (value.length < 2) return
+      const limit = Math.min(Math.max(Number(state.settings.searchHistoryLimit) || 20, 5), 50)
+      const current = Array.isArray(state.settings.searchHistory) ? state.settings.searchHistory : []
+      const next = [value, ...current.filter((item) => String(item).toLowerCase() !== value.toLowerCase())].slice(0, limit)
+      await saveSettings({ searchHistory: next })
+    }
+
+    const clearHistory = async () => {
+      const ok = await saveSettings({ searchHistory: [] })
+      toast(ok ? T().historyCleared : T().saveError, !ok)
+      return ok
+    }
+
+    /** Пользовательский словарь важнее машинного перевода и кураторского словаря. */
+    const lookupUserDictionary = (text) => {
+      if (state.settings.dictionaryEnabled === false) return null
+      const dict = state.settings.userDictionary
+      if (!dict || typeof dict !== 'object') return null
+      const wanted = String(text ?? '').trim().toLowerCase()
+      if (!wanted) return null
+      for (const [key, value] of Object.entries(dict)) {
+        if (String(key).trim().toLowerCase() === wanted && typeof value === 'string' && value.trim()) return value
+      }
+      return null
+    }
+
     const clearCache = async () => {
       const { ok, body } = await postJson(API.clearCache, {})
       if (ok) {
@@ -581,8 +731,14 @@ window.__ModuleLoader__.load({
     const localize = (source) => {
       if (!state.settings.enabled) return null
       if (typeof source !== 'string' || !source.trim()) return null
+      // Режим «оригинал»: ничего не подменяем, рынок остаётся как есть.
+      const mode = state.settings.translationMode ?? 'translated'
+      if (mode === 'original') return null
+      // Свой словарь — раньше любого машинного перевода.
+      const own = lookupUserDictionary(source)
+      if (own) return own
       const translated = state.dict.get(source)
-      if (translated) return translated
+      if (translated) return mode === 'both' ? `${translated} (${source})` : translated
       if (state.settings.autoTranslate) state.pending.add(source)
       return null
     }
@@ -592,6 +748,11 @@ window.__ModuleLoader__.load({
       if (state.settings.descriptions && entry.description && typeof entry.description === 'object') {
         const translated = localize(entry.description.en)
         if (translated) entry.description.en = translated
+      }
+      // Избранное помечаем звёздочкой прямо в описании: рынок не умеет
+      // отрисовывать наши поля, а описание уже перерисовывается нами.
+      if (isFavorite(entry.name) && typeof entry.description?.en === 'string' && !entry.description.en.startsWith('★')) {
+        entry.description.en = `★ ${entry.description.en}`
       }
       if (state.settings.names) {
         for (const key of ['title', 'displayName']) {
@@ -730,6 +891,9 @@ window.__ModuleLoader__.load({
           desc: normalize(`${ru} ${en} ${zh}`),
           ruDesc: ru || en || zh,
           haystack: normalize(`${plugin.name ?? ''} ${ru} ${en} ${zh} ${categoriesText} ${capabilities}`),
+          get words() {
+            return this._words ?? (this._words = [...new Set(this.haystack.split(' ').filter(Boolean))])
+          },
           stars: Number(plugin.stars) || 0,
           downloads: Number(plugin.downloads) || 0,
           version: plugin.version ?? '',
@@ -767,6 +931,16 @@ window.__ModuleLoader__.load({
       const expanded = state.settings.searchRu && state.settings.searchSynonyms ? expandTokens(tokens, synonyms) : tokens.map((token) => new Set([token]))
       const wanted = new Set(categoryIds ?? [])
       const results = []
+      let typoBudget = state.settings.typoTolerance ? 2 : 0
+      const typoScore = (doc, term) => {
+        if (!/^[\p{L}]+$/u.test(term) || term.length < 5) return 0
+        const max = term.length >= 8 ? 2 : 1
+        for (const word of doc.words) {
+          if (Math.abs(word.length - term.length) > max) continue
+          if (distance(word, term, max) <= max) return 3 * (term.length >= 8 ? 1 : 0.8)
+        }
+        return 0
+      }
 
       for (const doc of index) {
         if (wanted.size && !doc.cats.some((category) => wanted.has(category.id))) continue
@@ -779,9 +953,16 @@ window.__ModuleLoader__.load({
             const weight = term === tokens[position] ? 1 : 0.55
             if (wordStart(doc.name, term)) best = Math.max(best, 13 * weight)
             else if (wordStart(doc.haystack, term)) best = Math.max(best, 4.5 * weight)
-            else {
-              const stem = stemRu(term)
-              if (stem !== term && wordStart(doc.haystack, stem)) best = Math.max(best, 3.2 * weight)
+            else if (state.settings.morphology && stemRu(term) !== term && wordStart(doc.haystack, stemRu(term))) best = Math.max(best, 3.2 * weight)
+          }
+          if (best === 0 && typoBudget > 0) {
+            for (const term of terms) {
+              const hit = typoScore(doc, term)
+              if (hit) {
+                best = hit
+                typoBudget -= 1
+                break
+              }
             }
           }
           if (best === 0) {
@@ -816,12 +997,12 @@ window.__ModuleLoader__.load({
         lead: 'Перевод каталога, русский поиск и проверка безопасности плагинов Plugin Market.',
         sections: {
           general: 'Общие',
-          translate: 'Перевод',
+          translate: 'Интерфейс',
           providers: 'Переводчик',
           search: 'Поиск',
           security: 'Безопасность',
-          cache: 'Кэш',
-          stats: 'Статистика',
+          dictionary: 'Словарь',
+          favorites: 'Избранное',
           about: 'О программе',
         },
         general: {
@@ -840,6 +1021,20 @@ window.__ModuleLoader__.load({
           settingsFile: 'Файл настроек',
           integration: 'Интеграция',
           integrationValue: 'Раздел внутри штатного окна настроек DSH',
+          backup: 'Резервная копия настроек',
+          backupHint: 'Файл JSON со всеми настройками профиля. Секреты (ключи API) попадают в файл как есть — храните его аккуратно.',
+          export: 'Сохранить в файл',
+          import: 'Загрузить из файла',
+          importDone: 'Настройки восстановлены из файла',
+          importFailed: 'Файл не подошёл: ',
+          importWarnings: 'Замечания: ',
+          reset: 'Сбросить настройки',
+          resetHint: 'Тумблеры и переводчики вернутся к исходным. Избранное, словарь и история поиска останутся.',
+          resetConfirm: 'Сбросить все настройки? Избранное, словарь и история поиска сохранятся.',
+          resetDone: 'Настройки сброшены',
+          migrated: 'Настройки обновлены до новой версии',
+          migratedHint: 'Старый файл сохранён рядом как резервная копия.',
+          schema: 'Схема настроек',
         },
         translate: {
           title: 'Перевод',
@@ -856,6 +1051,15 @@ window.__ModuleLoader__.load({
           autoTranslateHint: 'Неизвестные строки уходят в переводчик. Выключите, чтобы пользоваться только словарём.',
           polish: 'Причёсывать текст',
           polishHint: 'Тире, кавычки, термины. Меняет оформление, а не смысл.',
+          protectTerms: 'Не переводить технические термины',
+          protectTermsHint: 'API, tooltip, CLI, JSON и подобные слова остаются как в оригинале.',
+          mode: 'Что показывать в карточках',
+          modeHint: 'Перевод, оригинал или оба текста сразу.',
+          modeTranslated: 'Только перевод',
+          modeOriginal: 'Только оригинал',
+          modeBoth: 'Перевод и оригинал',
+          dictionaryHint: 'Свой словарь правит отдельные фразы раньше машинного перевода.',
+          openDictionary: 'Открыть словарь',
           engine: 'Основной переводчик',
           engineHint: 'Первый движок, к которому обращается плагин.',
         },
@@ -896,6 +1100,18 @@ window.__ModuleLoader__.load({
           found: 'Найдено',
           synonymsCount: 'Синонимов в словаре',
           categoriesCount: 'Категорий',
+          typo: 'Прощать опечатки',
+          typoHint: '«графика» найдёт «графики», а «поиск» — «поисковый».',
+          morphology: 'Учитывать морфологию',
+          morphologyHint: '«таймеры» и «таймеров» считаются одним словом.',
+          history: 'История поиска',
+          historyHint: 'Последние запросы хранятся только в профиле.',
+          historyEnabled: 'Запоминать запросы',
+          historyEnabledHint: 'Выключите, чтобы ничего не сохранялось.',
+          historyLimit: 'Сколько запросов хранить',
+          historyLimitHint: 'От 5 до 50.',
+          historyClear: 'Очистить историю',
+          historyEmpty: 'История пуста',
         },
         security: {
           title: 'Безопасность',
@@ -914,6 +1130,47 @@ window.__ModuleLoader__.load({
           checkedFiles: 'Проверенные файлы',
           factsTitle: 'Что известно',
           limit: 'Статический анализ не гарантирует безопасность: он видит только публичные метаданные и несколько файлов.',
+        },
+        dictionary: {
+          title: 'Словарь',
+          lead: 'Свои переводы отдельных фраз. Работают раньше машинного перевода.',
+          enabled: 'Пользовательский словарь',
+          enabledHint: 'Выключите, чтобы оставить только автоматический перевод.',
+          source: 'Оригинал',
+          target: 'Перевод',
+          sourcePlaceholder: 'например: Rate limiter',
+          targetPlaceholder: 'например: Ограничитель запросов',
+          add: 'Добавить',
+          addHint: 'Фраза ищется целиком по границам слов и не зависит от регистра.',
+          list: 'Мои записи',
+          empty: 'Пока пусто. Добавьте первую запись — она сразу появится в карточках.',
+          remove: 'Удалить',
+          count: 'Записей',
+          limit: 'Максимум 2000 записей',
+          import: 'Импорт JSON',
+          export: 'Экспорт JSON',
+          imported: 'Словарь импортирован',
+          importFailed: 'Импорт не удался: ',
+          importWarnings: 'Предупреждения: ',
+          clear: 'Очистить словарь',
+          clearConfirm: 'Удалить все записи словаря?',
+          cleared: 'Словарь очищен',
+          badEntry: 'Заполните обе колонки',
+          duplicate: 'Такая фраза уже есть',
+        },
+        favorites: {
+          title: 'Избранное',
+          lead: 'Плагины, которые нужны чаще всего. Список хранится в профиле.',
+          add: 'Добавить в избранное',
+          placeholder: 'owner/repo или название плагина',
+          addHint: 'Введите имя плагина из карточки рынка, например dsh-chat-cleanup.',
+          empty: 'В избранном пусто. Добавьте плагин по имени или звёздочкой в карточке.',
+          remove: 'Убрать из избранного',
+          count: 'Плагинов',
+          open: 'Открыть в рынке',
+          added: 'Добавлено в избранное',
+          removed: 'Убрано из избранного',
+          missing: 'Не нашли такой плагин в каталоге — проверите имя?',
         },
         cache: {
           title: 'Кэш',
@@ -968,7 +1225,10 @@ window.__ModuleLoader__.load({
           importInvalid: 'Файл не похож на настройки русификации',
           resetDone: 'Настройки сброшены к значениям по умолчанию.',
         },
-        saveError: 'Не удалось сохранить настройку',
+      saveError: 'Не удалось сохранить настройку',
+      favoritesAdded: 'Добавлено в избранное',
+      favoritesRemoved: 'Убрано из избранного',
+      historyCleared: 'История поиска очищена',
         loading: 'Загрузка…',
         retry: 'Повторить',
         failed: 'Не удалось загрузить данные с хоста',
@@ -980,12 +1240,12 @@ window.__ModuleLoader__.load({
         lead: 'Catalog translation, Russian search and plugin security checks for Plugin Market.',
         sections: {
           general: 'General',
-          translate: 'Translation',
+          translate: 'Interface',
           providers: 'Providers',
-          search: 'Russian search',
+          search: 'Search',
           security: 'Security',
-          cache: 'Cache & data',
-          stats: 'Statistics',
+          dictionary: 'Dictionary',
+          favorites: 'Favorites',
           about: 'About',
         },
         general: {
@@ -1004,6 +1264,20 @@ window.__ModuleLoader__.load({
           settingsFile: 'Settings file',
           integration: 'Integration',
           integrationValue: 'Section inside the native DSH settings window',
+          backup: 'Settings backup',
+          backupHint: 'A JSON file with all profile settings. API keys are included as-is, so store the file carefully.',
+          export: 'Save to file',
+          import: 'Load from file',
+          importDone: 'Settings restored from the file',
+          importFailed: 'The file was rejected: ',
+          importWarnings: 'Warnings: ',
+          reset: 'Reset settings',
+          resetHint: 'Toggles and engines go back to defaults. Favorites, dictionary and search history are kept.',
+          resetConfirm: 'Reset all settings? Favorites, dictionary and search history will be kept.',
+          resetDone: 'Settings reset',
+          migrated: 'Settings upgraded to the new version',
+          migratedHint: 'The previous file was saved next to it as a backup.',
+          schema: 'Settings schema',
         },
         translate: {
           title: 'Translation',
@@ -1020,6 +1294,15 @@ window.__ModuleLoader__.load({
           autoTranslateHint: 'Unknown strings are sent to a provider. Turn off to use the dictionary only.',
           polish: 'Polish the output',
           polishHint: 'Dashes, quotes, glossary. Changes formatting, not meaning.',
+          protectTerms: 'Keep technical terms untranslated',
+          protectTermsHint: 'API, tooltip, CLI, JSON and similar words stay as in the original.',
+          mode: 'What cards show',
+          modeHint: 'Translation, the original text or both at once.',
+          modeTranslated: 'Translation only',
+          modeOriginal: 'Original only',
+          modeBoth: 'Translation and original',
+          dictionaryHint: 'Your own dictionary overrides machine translation for chosen phrases.',
+          openDictionary: 'Open dictionary',
           engine: 'Primary provider',
           engineHint: 'The first engine the plugin calls.',
         },
@@ -1060,6 +1343,18 @@ window.__ModuleLoader__.load({
           found: 'Found',
           synonymsCount: 'Synonym groups',
           categoriesCount: 'Categories',
+          typo: 'Tolerate typos',
+          typoHint: '“grafika” finds “grafiki”, and “search” finds “searchable”.',
+          morphology: 'Use morphology',
+          morphologyHint: '“timer” and “timers” count as one word.',
+          history: 'Search history',
+          historyHint: 'Recent queries stay in your profile only.',
+          historyEnabled: 'Remember queries',
+          historyEnabledHint: 'Turn off to store nothing at all.',
+          historyLimit: 'How many queries to keep',
+          historyLimitHint: 'From 5 to 50.',
+          historyClear: 'Clear history',
+          historyEmpty: 'History is empty',
         },
         security: {
           title: 'Security',
@@ -1078,6 +1373,47 @@ window.__ModuleLoader__.load({
           checkedFiles: 'Checked files',
           factsTitle: 'Known facts',
           limit: 'Static analysis is not a guarantee: it only sees public metadata and a few files.',
+        },
+        dictionary: {
+          title: 'Dictionary',
+          lead: 'Your own translations for individual phrases. They win over machine translation.',
+          enabled: 'Custom dictionary',
+          enabledHint: 'Turn off to rely on automatic translation only.',
+          source: 'Original',
+          target: 'Translation',
+          sourcePlaceholder: 'e.g. Rate limiter',
+          targetPlaceholder: 'e.g. Request throttle',
+          add: 'Add entry',
+          addHint: 'The phrase must match whole words and is case-insensitive.',
+          list: 'My entries',
+          empty: 'Nothing yet. Add the first entry and it appears in cards right away.',
+          remove: 'Remove',
+          count: 'Entries',
+          limit: 'Up to 2000 entries',
+          import: 'Import JSON',
+          export: 'Export JSON',
+          imported: 'Dictionary imported',
+          importFailed: 'Import failed: ',
+          importWarnings: 'Warnings: ',
+          clear: 'Clear dictionary',
+          clearConfirm: 'Delete all dictionary entries?',
+          cleared: 'Dictionary cleared',
+          badEntry: 'Fill in both columns',
+          duplicate: 'This phrase is already saved',
+        },
+        favorites: {
+          title: 'Favorites',
+          lead: 'The plugins you reach for most. The list lives in your profile.',
+          add: 'Add to favorites',
+          placeholder: 'owner/repo or plugin name',
+          addHint: 'Use the plugin name from a market card, e.g. dsh-chat-cleanup.',
+          empty: 'No favorites yet. Add a plugin by name or use the star on a card.',
+          remove: 'Remove from favorites',
+          count: 'Plugins',
+          open: 'Open in market',
+          added: 'Added to favorites',
+          removed: 'Removed from favorites',
+          missing: 'No such plugin in the catalog — check the name?',
         },
         cache: {
           title: 'Cache & data',
@@ -1132,7 +1468,10 @@ window.__ModuleLoader__.load({
           importInvalid: 'This file does not look like Russification settings',
           resetDone: 'Settings reset to defaults.',
         },
-        saveError: 'Could not save the setting',
+      saveError: 'Could not save the setting',
+      favoritesAdded: 'Added to favorites',
+      favoritesRemoved: 'Removed from favorites',
+      historyCleared: 'Search history cleared',
         loading: 'Loading…',
         retry: 'Retry',
         failed: 'Could not load data from the host',
@@ -1180,6 +1519,8 @@ window.__ModuleLoader__.load({
       security: 'M12 3 5 6v6c0 4.3 3 7.4 7 9 4-1.6 7-4.7 7-9V6l-7-3Z',
       cache: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6',
       stats: 'M4 20V10m5 10V4m5 16v-7m5 7V8',
+      dictionary: 'M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h9M12 4v9',
+      favorites: 'M12 4.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4L4.2 10.2l5.4-.8L12 4.5Z',
       about: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13h.01M11 12h1v5h1',
     }
 
@@ -1244,7 +1585,54 @@ window.__ModuleLoader__.load({
 
     /* --- вкладки -------------------------------------------------------- */
 
-    const GeneralTab = ({ settings, setSetting, stats, t }) => h('div', null,
+    const GeneralTab = ({ settings, setSetting, stats, t, onReload }) => {
+      const exportAll = async () => {
+        const { ok, body, text } = await request(API.settingsExport).catch(() => ({ ok: false, body: null, text: '' }))
+        if (!ok || !text) {
+          toast(T().saveError, true)
+          return
+        }
+        saveFile(`dsh-market-ru-settings-${stamp()}.json`, text)
+        toast(`${t('general', 'export')} ✓`)
+      }
+      const importAll = async () => {
+        const file = await pickFile()
+        if (!file) return
+        let json = ''
+        try {
+          json = await file.text()
+        } catch {
+          toast(t('general', 'importFailed') + 'read error', true)
+          return
+        }
+        const check = await postJson(API.settingsValidate, { json }).catch(() => ({ ok: false, body: null }))
+        if (!check.ok || !check.body?.ok) {
+          const reason = check.body?.errors?.[0] ?? check.body?.error ?? 'invalid'
+          toast(t('general', 'importFailed') + reason, true)
+          return
+        }
+        if (check.body.warnings?.length) toast(`${t('general', 'importWarnings')}${check.body.warnings.length}`)
+        const result = await postJson(API.settingsImport, { json }).catch(() => ({ ok: false }))
+        if (!result.ok) {
+          toast(T().saveError, true)
+          return
+        }
+        await loadHostData()
+        onReload?.()
+        toast(t('general', 'importDone'))
+      }
+      const resetAll = async () => {
+        if (!window.confirm(t('general', 'resetConfirm'))) return
+        const result = await postJson(API.settingsReset).catch(() => ({ ok: false }))
+        if (!result.ok) {
+          toast(T().saveError, true)
+          return
+        }
+        await loadHostData()
+        onReload?.()
+        toast(t('general', 'resetDone'))
+      }
+      return h('div', null,
       h('header', { className: 'mr-header' }, h('h1', null, t('general', 'title')), h('p', null, t('general', 'lead'))),
       h(Card, null,
         h(Row, { name: t('general', 'master'), hint: t('general', 'masterHint') },
@@ -1253,11 +1641,22 @@ window.__ModuleLoader__.load({
           h(Switch, { checked: settings.autoLocale !== false, label: t('general', 'locale'), onChange: (value) => setSetting('autoLocale', value) })),
         h(Row, { name: t('general', 'animations'), hint: t('general', 'animationsHint') },
           h(Switch, { checked: settings.animations !== false, label: t('general', 'animations'), onChange: (value) => setSetting('animations', value) }))),
+      h(Card, { title: t('general', 'backup'), sub: t('general', 'backupHint') },
+        h('div', { className: 'mr-btn-row' },
+          h(Button, { kind: 'accent', onClick: exportAll }, t('general', 'export')),
+          h(Button, { onClick: importAll }, t('general', 'import')),
+          h(Button, { kind: 'danger', onClick: resetAll }, t('general', 'reset'))),
+        h('p', { className: 'mr-note' }, t('general', 'resetHint')),
+        stats?.migrated
+          ? h('p', { className: 'mr-note' }, `${t('general', 'migrated')}${stats?.migratedBackup ? ` · ${t('general', 'migratedHint')}` : ''}`)
+          : null),
       h(Card, { title: t('general', 'status') },
         h(Row, { name: t('general', 'version') }, h(Badge, { kind: 'accent' }, stats?.version ?? '—')),
         h(Row, { name: t('general', 'dictionary') }, h('span', { className: 'mr-note' }, `${fmtNumber(stats?.bundled ?? 0)} ${fmtNumber(stats?.learned ?? 0) ? `+ ${fmtNumber(stats.learned)}` : ''}`)),
         h(Row, { name: t('general', 'cacheFile') }, h('span', { className: 'mr-code' }, stats?.cacheFile ?? '—')),
+        h(Row, { name: t('general', 'schema') }, h('span', { className: 'mr-note' }, String(stats?.schemaVersion ?? settings?.schemaVersion ?? 2))),
         h(Row, { name: t('general', 'integration'), last: true }, h('span', { className: 'mr-note' }, t('general', 'integrationValue')))))
+    }
 
     const TranslateTab = ({ settings, setSetting, meta, t }) => {
       const engines = meta?.engines ?? {}
@@ -1275,14 +1674,27 @@ window.__ModuleLoader__.load({
           h(Row, { name: t('translate', 'autoTranslate'), hint: t('translate', 'autoTranslateHint') },
             h(Switch, { checked: settings.autoTranslate !== false, onChange: (value) => setSetting('autoTranslate', value), label: t('translate', 'autoTranslate') })),
           h(Row, { name: t('translate', 'polish'), hint: t('translate', 'polishHint') },
-            h(Switch, { checked: settings.polish !== false, onChange: (value) => setSetting('polish', value), label: t('translate', 'polish') }))),
+            h(Switch, { checked: settings.polish !== false, onChange: (value) => setSetting('polish', value), label: t('translate', 'polish') })),
+          h(Row, { name: t('translate', 'protectTerms'), hint: t('translate', 'protectTermsHint') },
+            h(Switch, { checked: settings.protectTerms !== false, onChange: (value) => setSetting('protectTerms', value), label: t('translate', 'protectTerms') })),
+          h(Row, { name: t('translate', 'mode'), hint: t('translate', 'modeHint') },
+            h('select', {
+              className: 'mr-select',
+              value: settings.translationMode ?? 'translated',
+              onChange: (event) => setSetting('translationMode', event.target.value),
+            },
+              h('option', { value: 'translated' }, t('translate', 'modeTranslated')),
+              h('option', { value: 'both' }, t('translate', 'modeBoth')),
+              h('option', { value: 'original' }, t('translate', 'modeOriginal'))))),
         h(Card, { title: t('translate', 'engine'), sub: t('translate', 'engineHint') },
           h('div', { className: 'mr-field' },
             h('select', {
               className: 'mr-select',
               value: settings.engine ?? 'google',
               onChange: (event) => setSetting('engine', event.target.value),
-            }, Object.entries(engines).map(([id, label]) => h('option', { value: id, key: id }, label))))))
+            }, Object.entries(engines).map(([id, label]) => h('option', { value: id, key: id }, label)))),
+        h(Card, { title: t('general', 'dictionary'), sub: t('translate', 'dictionaryHint') },
+          h('p', { className: 'mr-note' }, `${t('dictionary', 'count')}: ${fmtNumber(Object.keys(settings.userDictionary ?? {}).length)} · ${t('dictionary', 'limit')}`))))
     }
 
     const useProviderForm = (providers, meta) => {
@@ -1400,6 +1812,11 @@ window.__ModuleLoader__.load({
       const [categories, setCategories] = React.useState([])
       const [chosen, setChosen] = React.useState([])
       const [meta, setMeta] = React.useState({ groups: 0, categories: 0 })
+      const [favoritesVersion, bumpFavorites] = React.useReducer((value) => value + 1, 0)
+      const history = React.useMemo(
+        () => (Array.isArray(settings.searchHistory) ? settings.searchHistory : []),
+        [settings.searchHistory],
+      )
       React.useEffect(() => {
         let alive = true
         loadSynonyms().then((data) => {
@@ -1411,8 +1828,9 @@ window.__ModuleLoader__.load({
           alive = false
         }
       }, [])
-      const runSearch = React.useCallback(async (value) => {
+      const runSearch = React.useCallback(async (value, remember = false) => {
         if (!value) return
+        if (remember) addHistory(value)
         setBusy(true)
         try {
           const items = await searchPlugins(value, chosen, 'relevance')
@@ -1433,6 +1851,15 @@ window.__ModuleLoader__.load({
         return () => clearTimeout(timer)
       }, [query, runSearch])
       const toggleCategory = (id) => setChosen((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+      const useHistory = (value) => {
+        setQuery(value)
+        runSearch(value)
+      }
+      const star = async (doc) => {
+        const ok = await toggleFavorite(doc.rawName ?? doc.name)
+        if (ok) bumpFavorites()
+        return ok
+      }
       return h('div', null,
         h('header', { className: 'mr-header' }, h('h1', null, t('search', 'title')), h('p', null, t('search', 'lead'))),
         h(Card, null,
@@ -1440,15 +1867,40 @@ window.__ModuleLoader__.load({
             h(Switch, { checked: settings.searchRu !== false, onChange: (value) => setSetting('searchRu', value), label: t('search', 'enabled') })),
           h(Row, { name: t('search', 'synonyms'), hint: t('search', 'synonymsHint') },
             h(Switch, { checked: settings.searchSynonyms !== false, onChange: (value) => setSetting('searchSynonyms', value), label: t('search', 'synonyms') })),
+          h(Row, { name: t('search', 'typo'), hint: t('search', 'typoHint') },
+            h(Switch, { checked: settings.typoTolerance !== false, onChange: (value) => setSetting('typoTolerance', value), label: t('search', 'typo') })),
+          h(Row, { name: t('search', 'morphology'), hint: t('search', 'morphologyHint') },
+            h(Switch, { checked: settings.morphology !== false, onChange: (value) => setSetting('morphology', value), label: t('search', 'morphology') })),
           h(Row, { name: t('search', 'highlight'), hint: t('search', 'highlightHint') },
             h(Switch, { checked: settings.searchHighlight !== false, onChange: (value) => setSetting('searchHighlight', value), label: t('search', 'highlight') }))),
+        h(Card, { title: t('search', 'history'), sub: t('search', 'historyHint') },
+          h(Row, { name: t('search', 'historyEnabled'), hint: t('search', 'historyEnabledHint') },
+            h(Switch, { checked: settings.searchHistoryEnabled !== false, onChange: (value) => setSetting('searchHistoryEnabled', value), label: t('search', 'historyEnabled') })),
+          h(Row, { name: t('search', 'historyLimit'), hint: t('search', 'historyLimitHint') },
+            h('select', {
+              className: 'mr-select mr-select--short',
+              value: String(settings.searchHistoryLimit ?? 20),
+              onChange: (event) => setSetting('searchHistoryLimit', Number(event.target.value)),
+            }, [5, 10, 20, 30, 50].map((value) => h('option', { value: String(value), key: value }, String(value))))),
+          history.length
+            ? h('div', { className: 'mr-chip-row' },
+                history.slice(0, 10).map((value) => h('button', {
+                  key: value,
+                  type: 'button',
+                  className: 'mr-chip',
+                  onClick: () => useHistory(value),
+                }, value)),
+                h('button', { type: 'button', className: 'mr-chip mr-chip--ghost', onClick: () => clearHistory() }, t('search', 'historyClear')))
+            : h('p', { className: 'mr-note' }, t('search', 'historyEmpty'))),
         h(Card, { title: t('search', 'results'), sub: t('search', 'hint') },
-          h(TextInput, {
-            value: query,
-            placeholder: t('search', 'placeholder'),
-            onChange: setQuery,
-            onKeyDown: (event) => { if (event.key === 'Enter') runSearch(query.trim()) },
-          }),
+          h('div', { className: 'mr-input-row' },
+            h(TextInput, {
+              value: query,
+              placeholder: t('search', 'placeholder'),
+              onChange: setQuery,
+              onKeyDown: (event) => { if (event.key === 'Enter') runSearch(query.trim(), true) },
+            }),
+            h(Button, { kind: 'accent', onClick: () => runSearch(query.trim(), true) }, t('search', 'found'))),
           h('div', { className: 'mr-chip-row' }, categories.map((category) => h('button', {
             key: category.id,
             type: 'button',
@@ -1467,7 +1919,15 @@ window.__ModuleLoader__.load({
             : results.map(({ doc, matchedTerms }) => h('article', { className: 'mr-result', key: doc.rawName },
               h('div', { className: 'mr-result-head' },
                 h('span', { className: 'mr-result-name' }, highlightText(doc.rawName, matchedTerms)),
-                h('span', { className: 'mr-result-owner' }, doc.owner ? `@${doc.owner}` : '')),
+                h('span', { className: 'mr-result-owner' }, doc.owner ? `@${doc.owner}` : ''),
+                h('button', {
+                  type: 'button',
+                  className: `mr-star${isFavorite(doc.rawName) ? ' mr-star--on' : ''}`,
+                  title: isFavorite(doc.rawName) ? t('favorites', 'remove') : t('favorites', 'add'),
+                  'aria-label': isFavorite(doc.rawName) ? t('favorites', 'remove') : t('favorites', 'add'),
+                  'aria-pressed': isFavorite(doc.rawName) ? 'true' : 'false',
+                  onClick: () => star(doc),
+                }, isFavorite(doc.rawName) ? '★' : '☆')),
               h('div', { className: 'mr-result-desc' }, highlightText(doc.ruDesc, matchedTerms)),
               h('div', { className: 'mr-result-meta' },
                 h('span', null, `★ ${fmtNumber(doc.stars)}`),
@@ -1628,6 +2088,14 @@ window.__ModuleLoader__.load({
         setBusy(false)
         setCheck(ok && body ? body : { error: true })
       }
+      const clearCacheNow = async () => {
+        await clearCache()
+        if (typeof onReload === 'function') await onReload()
+      }
+      const resetUsage = async () => {
+        await postJson(API.usageReset, {}).catch(() => null)
+        if (typeof onReload === 'function') await onReload()
+      }
       const exportSettings = () => {
         try {
           const blob = new Blob([JSON.stringify(state.settings, null, 2)], { type: 'application/json' })
@@ -1678,19 +2146,30 @@ window.__ModuleLoader__.load({
           h(Row, { name: t('about', 'license') }, h('span', { className: 'mr-note' }, 'MIT')),
           h(Row, { name: t('about', 'repo'), last: true },
             h('a', { className: 'mr-btn mr-btn--sm', href: 'https://github.com/Sonnet360/dsh-market-ru', target: '_blank', rel: 'noreferrer noopener' }, 'GitHub'))),
-        h(Card, { title: t('about', 'backup'), sub: t('about', 'backupHint') },
+        h(Card, { title: t('cache', 'title'), sub: t('cache', 'lead') },
+          h('div', { className: 'mr-grid' },
+            h(Stat, { value: fmtNumber(stats?.learned ?? 0), label: t('cache', 'entries') }),
+            h(Stat, { value: fmtNumber(stats?.bundled ?? 0), label: t('cache', 'bundled') }),
+            h(Stat, { value: fmtBytes(stats?.cacheBytes ?? 0), label: t('cache', 'size') })),
           h('div', { className: 'mr-btn-row' },
-            h(Button, { onClick: exportSettings }, t('about', 'export')),
-            h(Button, { onClick: () => fileRef.current?.click() }, t('about', 'import')),
-            h(Button, { kind: 'danger', onClick: resetAll }, t('about', 'resetSettings'))),
-          h('input', {
-            ref: fileRef,
-            type: 'file',
-            accept: 'application/json,.json',
-            style: { display: 'none' },
-            onChange: importSettings,
-          }),
-          notice ? h('div', { className: 'mr-note', style: { marginTop: '10px' } }, notice) : null),
+            h(Button, { kind: 'danger', onClick: clearCacheNow }, t('cache', 'clear')),
+            h(Button, { kind: 'ghost', onClick: resetUsage }, t('stats', 'reset')))),
+        h(Card, { title: t('cache', 'storage') },
+          h(Row, { name: t('cache', 'settingsFile') }, h('span', { className: 'mr-code' }, stats?.settingsFile ?? '—')),
+          h(Row, { name: t('cache', 'cacheFile') }, h('span', { className: 'mr-code' }, stats?.cacheFile ?? '—')),
+          h(Row, { name: t('cache', 'profileDir'), last: true }, h('span', { className: 'mr-code' }, stats?.profileDir ?? '—'))),
+        h(Card, { title: t('stats', 'title'), sub: t('stats', 'lead') },
+          h('div', { className: 'mr-grid' },
+            h(Stat, { value: fmtNumber(stats?.requests ?? 0), label: t('stats', 'requests') }),
+            h(Stat, { value: fmtNumber(stats?.hits ?? 0), label: t('stats', 'hits') }),
+            h(Stat, { value: fmtNumber(stats?.failures ?? 0), label: t('stats', 'failures') })),
+          Object.entries(stats?.byProvider ?? {}).length
+            ? h('div', { style: { marginTop: '10px' } }, Object.entries(stats.byProvider).sort((a, b) => b[1] - a[1]).map(([id, value]) => h(Row, { key: id, name: stats?.engines?.[id] ?? id },
+                h('span', { className: 'mr-note' }, fmtNumber(value)))))
+            : null,
+          stats?.lastError
+            ? h('div', { className: 'mr-code', style: { maxHeight: '160px', overflow: 'auto', marginTop: '10px' } }, String(stats.lastError))
+            : null),
         h(Card, { title: t('about', 'check') },
           h(Button, { kind: 'primary', onClick: runCheck, disabled: busy }, busy ? t('about', 'checking') : t('about', 'check')),
           check ? h('div', { className: 'mr-note', style: { marginTop: '10px' } },
@@ -1710,6 +2189,154 @@ window.__ModuleLoader__.load({
     }
 
     /* --- подсветка без innerHTML --------------------------------------- */
+
+    const DictionaryTab = ({ settings, setSetting, t, onReload }) => {
+      const [source, setSource] = React.useState('')
+      const [target, setTarget] = React.useState('')
+      const [filter, setFilter] = React.useState('')
+      const [busy, setBusy] = React.useState(false)
+      const entries = Object.entries(settings.userDictionary ?? {}).map(([key, value]) => ({ source: key, target: value }))
+      const visible = filter.trim()
+        ? entries.filter((entry) => `${entry.source} ${entry.target}`.toLowerCase().includes(filter.trim().toLowerCase()))
+        : entries
+      const saveDictionary = async (dict) => {
+        const ok = await saveSettings({ userDictionary: dict })
+        if (ok) onReload?.()
+        return ok
+      }
+      const addEntry = async () => {
+        const key = source.trim()
+        const value = target.trim()
+        if (!key || !value) {
+          toast(t('dictionary', 'badEntry'), true)
+          return
+        }
+        if (entries.some((entry) => entry.source.toLowerCase() === key.toLowerCase())) {
+          toast(t('dictionary', 'duplicate'), true)
+          return
+        }
+        if (entries.length >= 2000) {
+          toast(`${t('dictionary', 'limit')}`, true)
+          return
+        }
+        const next = { ...(settings.userDictionary ?? {}), [key]: value }
+        if (!(await saveDictionary(next))) return
+        setSource('')
+        setTarget('')
+        toast(`${t('dictionary', 'add')} ✓`)
+      }
+      const removeEntry = async (key) => {
+        const next = { ...(settings.userDictionary ?? {}) }
+        delete next[key]
+        await saveDictionary(next)
+      }
+      const exportAll = async () => {
+        const { ok, text } = await request(API.dictionaryExport).catch(() => ({ ok: false, text: '' }))
+        if (!ok || !text) {
+          toast(T().saveError, true)
+          return
+        }
+        saveFile(`dsh-market-ru-dictionary-${stamp()}.json`, text)
+        toast(`${t('dictionary', 'export')} ✓`)
+      }
+      const importAll = async () => {
+        setBusy(true)
+        try {
+          const file = await pickFile()
+          if (!file) return
+          const json = await file.text()
+          const result = await postJson(API.dictionaryImport, { json }).catch(() => ({ ok: false, body: null }))
+          if (!result.ok || !result.body?.ok) {
+            toast(`${t('dictionary', 'importFailed')}${result.body?.errors?.[0] ?? 'invalid'}`, true)
+            return
+          }
+          await loadHostData()
+          onReload?.()
+          toast(`${t('dictionary', 'imported')} (${result.body.added})`)
+        } finally {
+          setBusy(false)
+        }
+      }
+      const clearAll = async () => {
+        if (!window.confirm(t('dictionary', 'clearConfirm'))) return
+        if (await saveDictionary({})) toast(t('dictionary', 'cleared'))
+      }
+      const list = entries.length === 0
+        ? h(Empty, null, t('dictionary', 'empty'))
+        : h('div', { className: 'mr-dict-list' }, visible.map((entry) => h('div', { className: 'mr-dict-item', key: entry.source },
+            h('span', { className: 'mr-dict-src' }, entry.source),
+            h('span', { className: 'mr-dict-arrow' }, '→'),
+            h('span', { className: 'mr-dict-dst' }, entry.target),
+            h('button', {
+              type: 'button',
+              className: 'mr-dict-remove',
+              title: t('dictionary', 'remove'),
+              'aria-label': t('dictionary', 'remove'),
+              onClick: () => removeEntry(entry.source),
+            }, '✕'),
+          )))
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('dictionary', 'title')), h('p', null, t('dictionary', 'lead'))),
+        h(Card, null,
+          h(Row, { name: t('dictionary', 'enabled'), hint: t('dictionary', 'enabledHint') },
+            h(Switch, { checked: settings.dictionaryEnabled !== false, onChange: (value) => setSetting('dictionaryEnabled', value), label: t('dictionary', 'enabled') }))),
+        h(Card, { title: t('dictionary', 'add'), sub: t('dictionary', 'addHint') },
+          h('div', { className: 'mr-dict-form' },
+            h(TextInput, { value: source, placeholder: t('dictionary', 'sourcePlaceholder'), onChange: setSource, 'aria-label': t('dictionary', 'source') }),
+            h('span', { className: 'mr-dict-arrow' }, '→'),
+            h(TextInput, { value: target, placeholder: t('dictionary', 'targetPlaceholder'), onChange: setTarget, 'aria-label': t('dictionary', 'target') }),
+            h(Button, { kind: 'accent', onClick: addEntry }, t('dictionary', 'add'))),
+          h('div', { className: 'mr-btn-row' },
+            h(Button, { kind: 'ghost', onClick: importAll, disabled: busy }, t('dictionary', 'import')),
+            h(Button, { kind: 'ghost', onClick: exportAll }, t('dictionary', 'export')),
+            h(Button, { kind: 'danger', onClick: clearAll, disabled: !entries.length }, t('dictionary', 'clear')))),
+        h(Card, { title: `${t('dictionary', 'list')} · ${fmtNumber(entries.length)}` },
+          entries.length > 6 ? h(TextInput, { value: filter, placeholder: t('search', 'placeholder'), onChange: setFilter }) : null,
+          list
+        )
+      )
+    }
+
+    const FavoritesTab = ({ settings, t, onReload }) => {
+      const [value, setValue] = React.useState('')
+      const items = favoritesList()
+      const add = async () => {
+        const key = value.trim()
+        if (!key) return
+        if (items.some((item) => item.toLowerCase() === key.toLowerCase())) {
+          toast(t('favorites', 'added'), true)
+          return
+        }
+        if (await toggleFavorite(key)) {
+          setValue('')
+          onReload?.()
+        }
+      }
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('favorites', 'title')), h('p', null, t('favorites', 'lead'))),
+        h(Card, { title: t('favorites', 'add'), sub: t('favorites', 'addHint') },
+          h('div', { className: 'mr-input-row' },
+            h(TextInput, {
+              value,
+              placeholder: t('favorites', 'placeholder'),
+              onChange: setValue,
+              onKeyDown: (event) => { if (event.key === 'Enter') add() },
+            }),
+            h(Button, { kind: 'accent', onClick: add }, t('favorites', 'add')))),
+        h(Card, { title: `${t('favorites', 'count')} · ${fmtNumber(items.length)}` },
+          items.length === 0
+            ? h(Empty, null, t('favorites', 'empty'))
+            : h('div', { className: 'mr-fav-list' }, items.map((name) => h('div', { className: 'mr-fav-item', key: name },
+                h('span', { className: 'mr-fav-star' }, '★'),
+                h('span', { className: 'mr-fav-name' }, name),
+                h('button', {
+                  type: 'button',
+                  className: 'mr-fav-remove',
+                  title: t('favorites', 'remove'),
+                  'aria-label': t('favorites', 'remove'),
+                  onClick: async () => { if (await toggleFavorite(name)) onReload?.() },
+                }, '✕'))))))
+    }
 
     const highlightText = (text, terms) => {
       const value = String(text ?? '')
@@ -1822,8 +2449,8 @@ window.__ModuleLoader__.load({
         { id: 'providers', icon: ICONS.providers },
         { id: 'search', icon: ICONS.search },
         { id: 'security', icon: ICONS.security },
-        { id: 'cache', icon: ICONS.cache },
-        { id: 'stats', icon: ICONS.stats },
+        { id: 'dictionary', icon: ICONS.dictionary },
+        { id: 'favorites', icon: ICONS.favorites },
         { id: 'about', icon: ICONS.about },
       ]
 
@@ -1850,13 +2477,13 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'mr-code', style: { marginTop: '10px' } }, error),
                 h(Button, { onClick: () => window.location.reload() }, t('retry')))
               : h('div', { className: 'mr-content' },
-                tab === 'general' ? h(GeneralTab, { settings, setSetting, stats, t }) : null,
+                tab === 'general' ? h(GeneralTab, { settings, setSetting, stats, t, onReload: reloadSettings }) : null,
                 tab === 'translate' ? h(TranslateTab, { settings, setSetting, meta, t }) : null,
                 tab === 'providers' ? h(ProvidersTab, { settings, meta, setSetting, t }) : null,
                 tab === 'search' ? h(SearchTab, { settings, setSetting, t }) : null,
                 tab === 'security' ? h(SecurityTab, { settings, meta, setSetting, t }) : null,
-                tab === 'cache' ? h(CacheTab, { stats, t }) : null,
-                tab === 'stats' ? h(StatsTab, { stats, t, onRefresh: refreshStats }) : null,
+                tab === 'dictionary' ? h(DictionaryTab, { settings, setSetting, t, onReload: reloadSettings }) : null,
+                tab === 'favorites' ? h(FavoritesTab, { settings, t, onReload: reloadSettings }) : null,
                 tab === 'about' ? h(AboutTab, { stats, t, onReload: reloadSettings }) : null)))
     }
 

@@ -284,8 +284,9 @@ test('engineOptions/providerMeta покрывают всех провайдер�
 })
 
 test('LABELS и HINTS описывают все пользовательские настройки', () => {
-  // providers — служебный объект с ключами; подписи ему не нужны.
-  const expected = Object.keys(DEFAULTS).filter((key) => key !== 'providers').sort()
+  // providers — служебный объект, schemaVersion — техполе, searchHistory — данные.
+  const internal = new Set(['providers', 'schemaVersion', 'searchHistory'])
+  const expected = Object.keys(DEFAULTS).filter((key) => !internal.has(key)).sort()
   assert.deepEqual(Object.keys(LABELS).sort(), expected)
   assert.deepEqual(Object.keys(HINTS).sort(), expected)
   for (const key of expected) {
@@ -313,4 +314,123 @@ test('profileDir уважает DSH_PROFILE_DIR и DSH_PROFILE', () => {
     if (previousProfile === undefined) delete process.env.DSH_PROFILE
     else process.env.DSH_PROFILE = previousProfile
   }
+})
+
+// --- схема v2: миграция, бэкапы, импорт/экспорт -----------------------------
+
+const backupFile = settings.SETTINGS_BACKUP
+const beforeImport = `${SETTINGS_FILE}.before-import.json`
+
+test('миграция v1→v2 сохраняет старые значения и делает резервную копию', async () => {
+  rmSync(backupFile, { force: true })
+  const legacy = {
+    enabled: false,
+    descriptions: false,
+    engine: 'mymemory',
+    fallbacks: ['gtx'],
+    animations: false,
+    bogus: 'ignore-me',
+  }
+  writeFileSync(SETTINGS_FILE, JSON.stringify(legacy), 'utf8')
+
+  const result = await settings.loadSettingsDetailed()
+  assert.equal(result.migrated, true)
+  assert.equal(result.settings.enabled, false)
+  assert.equal(result.settings.descriptions, false)
+  assert.equal(result.settings.engine, 'mymemory')
+  assert.deepEqual(result.settings.fallbacks, ['gtx'])
+  assert.equal(result.settings.schemaVersion, 2)
+  assert.equal(result.settings.animations, false)
+  assert.equal('bogus' in result.settings, false)
+
+  const backup = JSON.parse(readFileSync(backupFile, 'utf8'))
+  assert.equal(backup.enabled, false, 'бэкап должен содержать оригинал')
+  assert.equal(backup.bogus, 'ignore-me')
+  const saved = readSaved()
+  assert.equal(saved.schemaVersion, 2)
+  assert.equal(saved.enabled, false)
+
+  const again = await settings.loadSettingsDetailed()
+  assert.equal(again.migrated, false, 'повторная загрузка не должна мигрировать снова')
+})
+
+test('validateImport отклоняет мусор и будущие схемы', () => {
+  const notJson = settings.validateImport('{ не json')
+  assert.equal(notJson.ok, false)
+  assert.match(notJson.errors.join(' '), /JSON/)
+
+  const array = settings.validateImport([1, 2, 3])
+  assert.equal(array.ok, false)
+
+  const future = settings.validateImport({ schemaVersion: 99, enabled: true })
+  assert.equal(future.ok, false)
+  assert.match(future.errors.join(' '), /схема 99/)
+})
+
+test('validateImport принимает обёртку settings и предупреждает о мусоре', () => {
+  const result = settings.validateImport({
+    plugin: 'dsh-market-ru',
+    schemaVersion: 2,
+    settings: { enabled: false, unknownField: 1, favorites: ['a', 'a', 'b'] },
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.settings.enabled, false)
+  assert.deepEqual(result.settings.favorites, ['a', 'b'])
+  assert.match(result.warnings.join(' '), /неизвестные поля/)
+})
+
+test('importSettings делает бэкап текущего файла и заменяет, а не сливает', async () => {
+  await settings.saveSettings({ enabled: false, userDictionary: { 'old key': 'старое' } })
+  const result = await settings.importSettings({ schemaVersion: 2, enabled: true, descriptions: false })
+  assert.equal(result.ok, true)
+  assert.equal(result.settings.enabled, true)
+  assert.equal(result.settings.descriptions, false)
+  assert.deepEqual(result.settings.userDictionary, {}, 'импорт — замена, старый словарь не остаётся')
+  assert.ok(result.backupFile && result.backupFile.endsWith('.before-import.json'))
+  assert.ok(readFileSync(result.backupFile, 'utf8').includes('"enabled": false'))
+})
+
+test('экспорт содержит шапку и текущие настройки', async () => {
+  await settings.saveSettings({ enabled: false, favorites: ['x/y'] })
+  const data = settings.exportSettings(await settings.loadSettings())
+  assert.equal(data.plugin, 'dsh-market-ru')
+  assert.equal(data.schemaVersion, 2)
+  assert.equal(typeof data.exportedAt, 'string')
+  assert.equal(data.settings.enabled, false)
+  assert.deepEqual(data.settings.favorites, ['x/y'])
+})
+
+test('сброс настроек сохраняет избранное, словарь и историю поиска', async () => {
+  await settings.saveSettings({
+    enabled: false,
+    descriptions: false,
+    favorites: ['owner/repo'],
+    userDictionary: { widget: 'виджет' },
+    searchHistory: ['таймер'],
+    searchHistoryLimit: 10,
+  })
+  const reset = await settings.resetSettings()
+  assert.equal(reset.enabled, true)
+  assert.equal(reset.descriptions, true)
+  assert.deepEqual(reset.favorites, ['owner/repo'])
+  assert.deepEqual(reset.userDictionary, { widget: 'виджет' })
+  assert.deepEqual(reset.searchHistory, ['таймер'])
+  assert.equal(reset.searchHistoryLimit, 10)
+})
+
+test('пользовательские данные чистятся по лимитам', async () => {
+  const many = Array.from({ length: 1200 }, (_, index) => `owner/repo-${index}`)
+  const dict = {}
+  for (let index = 0; index < 2100; index += 1) dict[`key-${index}`] = `значение-${index}`
+  const saved = await settings.saveSettings({
+    favorites: [...many, 'owner/repo-0'],
+    searchHistory: ['а', 'б', 'а'],
+    searchHistoryLimit: 500,
+    userDictionary: dict,
+  })
+  assert.equal(saved.favorites.length, settings.LIMITS.favorites)
+  assert.equal(new Set(saved.favorites).size, saved.favorites.length)
+  assert.deepEqual(saved.searchHistory, ['а', 'б'])
+  assert.equal(saved.searchHistoryLimit, 50, 'лимит истории ограничен максимумом')
+  assert.equal(Object.keys(saved.userDictionary).length, settings.LIMITS.dictionary)
 })

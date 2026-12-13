@@ -8,6 +8,9 @@
  *   GET  /market-ru/cache              -> { descriptions, settings, labels, hints, engines, providers }
  *   GET  /market-ru/settings           -> текущие настройки + метаданные для формы
  *   POST /market-ru/settings           -> { patch } | { reset: true } -> сохранённые настройки
+ *   GET  /market-ru/settings/export    -> файл резервной копии настроек (JSON, attachment)
+ *   POST /market-ru/settings/import    -> { json } -> проверка и замена настроек с бэкапом
+ *   POST /market-ru/settings/validate  -> { json } -> проверка без записи (dry-run)
  *   GET  /market-ru/stats              -> счётчики словаря, статистика переводчика, версия
  *   GET  /market-ru/health             -> быстрая диагностика
  *   POST /market-ru/translate          -> { texts: [...] } -> { items: [{src, dst, provider}] }
@@ -29,18 +32,31 @@ import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { polish, usage, chainFor, recordAttempt, maskText, unmaskText, isRussian } from './lib/ru.mjs'
 import {
+  exportJson as exportDictionary,
+  importJson as importDictionary,
+  stats as dictionaryStats,
+  toObject as dictionaryToObject,
+} from './lib/dictionary.mjs'
+import {
   DEFAULTS,
   HINTS,
   LABELS,
+  LIMITS,
+  SETTINGS_BACKUP,
   SETTINGS_FILE,
+  SETTINGS_SCHEMA,
   engineOptions,
+  exportSettings,
+  importSettings,
   loadSettings,
+  loadSettingsDetailed,
   providerChain,
   providerMeta,
   providerReady,
   resetSettings,
   saveSettings,
   profileDir,
+  validateImport,
 } from './lib/settings.mjs'
 import { testProvider, PROVIDER_IDS, translateBatchWithChain } from './lib/providers.mjs'
 import { analyzePlugin, clearSecurityCache, LEVELS } from './lib/security.mjs'
@@ -77,6 +93,14 @@ async function readJson(file, fallback) {
   } catch {
     return fallback
   }
+}
+
+/** Настройки хранят словарь объектом «фраза → перевод»; модуль словаря — массивом записей. */
+function dictionaryEntries(dictionary) {
+  if (!dictionary || typeof dictionary !== 'object') return []
+  return Object.entries(dictionary)
+    .filter(([source, target]) => typeof source === 'string' && source.trim() && typeof target === 'string' && target.trim())
+    .map(([source, target]) => ({ source, target }))
 }
 
 async function loadBundled() {
@@ -235,6 +259,9 @@ const settingsPayload = async (settings) => {
     chain: providerChain(settings),
     file: SETTINGS_FILE,
     version: VERSION,
+    schemaVersion: SETTINGS_SCHEMA,
+    limits: LIMITS,
+    backupFile: SETTINGS_BACKUP,
   }
 }
 
@@ -306,7 +333,8 @@ export function apply(ctx) {
       handler: async (request, response) => {
         try {
           if (request.method === 'GET') {
-            sendJson(response, 200, await settingsPayload(await loadSettings()), request)
+            const { settings, migrated, notes, backupFile } = await loadSettingsDetailed()
+            sendJson(response, 200, { ...(await settingsPayload(settings)), migrated, migrationNotes: notes, migratedBackup: backupFile }, request)
             return
           }
           if (request.method !== 'POST') {
@@ -324,7 +352,168 @@ export function apply(ctx) {
     }),
   )
 
+  // --- резервное копирование и восстановление настроек ------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/settings/export',
+      handler: async (request, response) => {
+        if (!isGet(request.method)) {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const settings = await loadSettings()
+          sendJson(response, 200, exportSettings(settings), request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/settings/validate',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const text = await readBody(request)
+          const result = validateImport(text)
+          sendJson(response, 200, {
+            ok: result.ok,
+            errors: result.errors,
+            warnings: result.warnings,
+            preview: result.settings,
+            schemaVersion: SETTINGS_SCHEMA,
+          }, request)
+        } catch (error) {
+          sendJson(response, 400, { ok: false, errors: [String(error?.message ?? error)], warnings: [] }, request)
+        }
+      },
+    }),
+  )
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/settings/import',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const text = await readBody(request)
+          let payload = text
+          try {
+            const parsed = JSON.parse(text)
+            payload = parsed?.json ?? parsed?.settings ?? parsed
+          } catch {
+            // строка — validateImport сам сообщит, что это не JSON
+          }
+          const result = await importSettings(payload)
+          if (!result.ok) {
+            sendJson(response, 400, { ok: false, errors: result.errors, warnings: result.warnings }, request)
+            return
+          }
+          sendJson(response, 200, {
+            ok: true,
+            warnings: result.warnings,
+            backupFile: result.backupFile,
+            ...(await settingsPayload(result.settings)),
+          }, request)
+        } catch (error) {
+          sendJson(response, 500, { ok: false, errors: [String(error?.message ?? error)], warnings: [] }, request)
+        }
+      },
+    }),
+  )
+
   // --- статистика и диагностика ----------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/settings/reset',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const settings = await resetSettings()
+          sendJson(response, 200, { ok: true, ...(await settingsPayload(settings)) }, request)
+        } catch (error) {
+          sendJson(response, 500, { ok: false, error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  // --- пользовательский словарь ------------------------------------------------
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/dictionary/export',
+      handler: async (request, response) => {
+        if (!isGet(request.method)) {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const settings = await loadSettings()
+          sendJson(response, 200, exportDictionary(dictionaryEntries(settings.userDictionary)), request)
+        } catch (error) {
+          sendJson(response, 500, { error: String(error?.message ?? error) }, request)
+        }
+      },
+    }),
+  )
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/dictionary/import',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        try {
+          const text = await readBody(request)
+          let payload = text
+          try {
+            payload = JSON.parse(text)?.json ?? text
+          } catch {
+            // строка — importJson сам сообщит, что это не JSON
+          }
+          const result = importDictionary(typeof payload === 'string' ? payload : JSON.stringify(payload))
+          if (!result.ok) {
+            sendJson(response, 400, { ok: false, errors: result.errors, warnings: result.warnings }, request)
+            return
+          }
+          const entries = dictionaryEntries(result.dictionary)
+          const settings = await saveSettings({ userDictionary: dictionaryToObject(entries) })
+          sendJson(response, 200, {
+            ok: true,
+            added: entries.length,
+            warnings: result.warnings,
+            dictionary: dictionaryStats(entries),
+            ...(await settingsPayload(settings)),
+          }, request)
+        } catch (error) {
+          sendJson(response, 500, { ok: false, errors: [String(error?.message ?? error)], warnings: [] }, request)
+        }
+      },
+    }),
+  )
 
   register(
     ctx.webServer.register({
@@ -474,6 +663,14 @@ export function apply(ctx) {
               items.push({ src, dst: settings.polish ? polish(known) : known, provider: 'cache' })
               continue
             }
+            // Свой словарь важнее машинного перевода и кэша.
+            const own = settings.userDictionary && typeof settings.userDictionary === 'object'
+              ? settings.userDictionary[src]
+              : null
+            if (typeof own === 'string' && own.trim()) {
+              items.push({ src, dst: own, provider: 'dictionary' })
+              continue
+            }
             // Уже русский текст не гоняем через перевод повторно — иначе портится
             // грамматика и тратятся запросы к провайдерам.
             if (from === 'en' && isRussian(src)) {
@@ -487,7 +684,12 @@ export function apply(ctx) {
             // Слишком длинные строки режем и помечаем флагом, чтобы клиент мог
             // показать «перевод неполный», а не выдавать обрубок за норму.
             const source = src.length > 4000 ? src.slice(0, 4000) : src
-            pending.push({ src, index: items.length, mask: maskText(source), truncated: src.length > 4000 })
+            pending.push({
+              src,
+              index: items.length,
+              mask: maskText(source, { terms: settings.protectTerms !== false }),
+              truncated: src.length > 4000,
+            })
             items.push(null)
           }
           if (pending.length) {

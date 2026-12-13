@@ -15,6 +15,9 @@ import {
   pluginFields,
   scorePlugin,
   highlightFragments,
+  levenshtein,
+  rankPlugins,
+  explainMatch,
   EMPTY_SYNONYMS,
 } from '../lib/search.mjs'
 
@@ -242,4 +245,227 @@ test('buildSynonymIndex ищет термины без учёта регистр
   const junk = buildSynonymIndex({ groups: [{ en: ['', null, 42, 'ok'], ru: [] }] })
   assert.ok(junk.has('ok'))
   assert.equal(junk.has(''), false)
+})
+
+/* ------------------------------------------------------------------ */
+/* Расширенное ядро: опечатки, ранжирование каталога, отладка           */
+/* ------------------------------------------------------------------ */
+
+// Плагин каталога в полной форме: name, owner, description по языкам,
+// category, capabilities, звёзды и загрузки.
+const entry = (overrides = {}) => ({
+  name: 'plugin',
+  owner: 'owner',
+  description: { en: '', ru: '', zh: '' },
+  category: [],
+  capabilities: [],
+  stars: 0,
+  downloads: 0,
+  ...overrides,
+})
+
+test('levenshtein: обрезанное расстояние с ранним выходом', () => {
+  assert.equal(levenshtein('равный', 'равный'), 0)
+  assert.equal(levenshtein('', ''), 0)
+  // По умолчанию порог 2, поэтому всё, что дальше, схлопывается в 3 (max + 1).
+  assert.equal(levenshtein('kitten', 'sitting'), 3)
+  assert.equal(levenshtein('kitten', 'sitting', 5), 3)
+  assert.equal(levenshtein('kitten', 'kitten', 5), 0)
+  assert.equal(levenshtein('abc', 'abd', 0), 1)
+  // Кириллица считается посимвольно, а не побайтово.
+  assert.equal(levenshtein('таймер', 'таймеры'), 1)
+  assert.equal(levenshtein('таймер', 'таймеры'), levenshtein('таймеры', 'таймер'))
+  // Пустая строка — это расстояние до длины.
+  assert.equal(levenshtein('', 'abc'), 3)
+})
+
+test('scorePlugin: перегрузка со строкой возвращает число, старый контракт — объект', () => {
+  assert.equal(typeof scorePlugin(backupPlugin, 'backup'), 'number')
+  assert.ok(scorePlugin(backupPlugin, 'backup') > 0)
+  // Массив токенов работает так же, как строка.
+  assert.ok(scorePlugin(backupPlugin, tokenize('backup')) > 0)
+
+  // Третий аргумент-Map включает старый контракт: { score, matched }.
+  const legacy = scorePlugin(backupPlugin, 'backup', index)
+  assert.equal(typeof legacy, 'object')
+  assert.ok(legacy.score > 0)
+  assert.ok(Array.isArray(legacy.matched))
+  assert.ok(legacy.matched.includes('backup'))
+
+  // Пустая карта синонимов тоже даёт объект, а не число.
+  const legacyEmpty = scorePlugin(backupPlugin, 'backup', new Map())
+  assert.equal(typeof legacyEmpty.score, 'number')
+  assert.ok(legacyEmpty.score > 0)
+})
+
+test('точное совпадение ранжируется выше частичного', () => {
+  const exact = entry({ name: 'image-generation', description: { en: 'Generate images' } })
+  const partial = entry({ name: 'image-gallery', description: { en: 'just pictures' } })
+  const ranked = rankPlugins([partial, exact], 'image generation')
+  assert.equal(ranked[0].plugin, exact)
+  assert.ok(ranked[0].score > ranked[1].score, `${ranked[0].score} > ${ranked[1].score}`)
+  // Оба плагина релевантны, поэтому оба попали в выдачу.
+  assert.equal(ranked.length, 2)
+})
+
+test('морфология: «таймер» и «таймеров» находят друг друга', () => {
+  const byWord = entry({ name: 'widget', description: { ru: 'Показывает таймеров обратного отсчёта' } })
+  assert.ok(rankPlugins([byWord], 'таймер')[0].score > 0, 'запрос «таймер» не нашёл «таймеров»')
+
+  const byStem = entry({ name: 'таймер' })
+  assert.ok(rankPlugins([byStem], 'таймеров')[0].score > 0, 'запрос «таймеров» не нашёл «таймер»')
+})
+
+test('опечатка «резервное копироваие» находит плагины про backup', () => {
+  const backup = entry({ name: 'backup-manager', description: { ru: 'Автоматическое резервное копирование файлов' } })
+  const ranked = rankPlugins([backup], 'резервное копироваие', { index })
+  assert.equal(ranked.length, 1)
+  assert.ok(ranked[0].score > 0)
+  assert.ok(ranked[0].matchedIn.includes('description'))
+
+  // Чужой плагин по этому запросу не находится.
+  const image = entry({ name: 'image-studio', description: { en: 'AI image generation plugin' } })
+  assert.deepEqual(rankPlugins([image], 'резервное копироваие', { index }), [])
+})
+
+test('«генерация изображений» находит image generation через синонимы', () => {
+  const image = entry({ name: 'image-studio', description: { en: 'AI image generation plugin' } })
+  const withIndex = rankPlugins([image], 'генерация изображений', { index })
+  assert.equal(withIndex.length, 1)
+  assert.ok(withIndex[0].score > 0)
+  assert.ok(withIndex[0].matchedIn.includes('description'))
+
+  // Без словаря синонимов русская фраза не обязана находить английские слова.
+  assert.deepEqual(rankPlugins([image], 'генерация изображений'), [])
+})
+
+test('имя важнее описания при равном совпадении', () => {
+  const byName = entry({ name: 'backup', description: { en: 'utility' } })
+  const byDescription = entry({ name: 'utility', description: { en: 'backup' } })
+  const ranked = rankPlugins([byDescription, byName], 'backup')
+  assert.equal(ranked[0].plugin, byName)
+  assert.ok(ranked[0].score > ranked[1].score)
+})
+
+test('стоп-слова не влияют на счёт', () => {
+  const backup = entry({ name: 'backup-manager', description: { ru: 'резервное копирование' } })
+  const plain = rankPlugins([backup], 'резервное копирование', { index })
+  const withStopWords = rankPlugins(
+    [backup],
+    'и в на с для как что это все или из по к о при без резервное копирование',
+    { index },
+  )
+  assert.equal(withStopWords[0].score, plain[0].score)
+  assert.equal(withStopWords[0].matchedIn, plain[0].matchedIn)
+
+  // Запрос только из стоп-слов не даёт выдачи.
+  assert.deepEqual(rankPlugins([backup], 'и в на с для как'), [])
+})
+
+test('пустой и односимвольный запрос дают пустую выдачу', () => {
+  const sample = entry({ name: 'timer' })
+  for (const query of ['', ' ', '   ', null, undefined, '?!', 'a', 'я', '1', 'x', '9']) {
+    assert.deepEqual(rankPlugins([sample], query), [], `запрос ${JSON.stringify(query)}`)
+  }
+  assert.deepEqual(explainMatch(sample, ''), { score: 0, matchedIn: '', normalizedQuery: '' })
+})
+
+test('matchedIn перечисляет поля, где найдено слово', () => {
+  const multi = entry({
+    name: 'render-kit',
+    owner: 'pixelworks',
+    description: { en: '' },
+    category: ['vector'],
+    capabilities: ['pixel render'],
+  })
+  const result = rankPlugins([multi], 'pixel render vector')[0]
+  const fields = result.matchedIn.split(',')
+  for (const field of ['name', 'owner', 'category', 'capabilities']) {
+    assert.ok(fields.includes(field), `в matchedIn нет поля ${field}: ${result.matchedIn}`)
+  }
+  // Описания у плагина нет — этого поля в matchedIn быть не должно.
+  assert.equal(fields.includes('description'), false)
+})
+
+test('нет падений на плагинах без description/category/capabilities', () => {
+  const catalog = [
+    { name: 'timer' },
+    { name: 'clock', description: null, category: null, capabilities: null },
+    { name: 'cap', capabilities: 'timer' },
+    'bad',
+    null,
+    42,
+  ]
+  const ranked = rankPlugins(catalog, 'timer')
+  assert.ok(Array.isArray(ranked))
+  // Совпадение только у первого: строковое поле capabilities не разворачивается.
+  assert.equal(ranked.length, 1)
+  assert.equal(ranked[0].plugin.name, 'timer')
+
+  assert.deepEqual(rankPlugins(null, 'timer'), [])
+  assert.deepEqual(rankPlugins(undefined, 'timer'), [])
+  assert.deepEqual(rankPlugins([], 'timer'), [])
+})
+
+test('rankPlugins не мутирует исходные объекты', () => {
+  const catalog = [
+    entry({ name: 'backup', description: { en: 'backup' }, category: ['files'], capabilities: ['copy'] }),
+    entry({ name: 'image', description: { en: 'image tool' }, stars: 10 }),
+  ]
+  const snapshot = structuredClone(catalog)
+  const first = catalog[0]
+  rankPlugins(catalog, 'backup')
+  assert.deepEqual(catalog, snapshot)
+  // Ссылки в результате — те же объекты, а не копии.
+  assert.equal(catalog[0], first)
+  assert.equal(rankPlugins(catalog, 'backup')[0].plugin, catalog[0])
+})
+
+test('популярность — малый бонус, релевантность важнее', () => {
+  const plain = entry({ name: 'plain-tool', description: { en: 'backup utility' } })
+  const popular = entry({ name: 'plain-tool', description: { en: 'backup utility' }, stars: 50000, downloads: 100000 })
+  const plainScore = rankPlugins([plain], 'backup')[0].score
+  const popularScore = rankPlugins([popular], 'backup')[0].score
+  const ratio = popularScore / plainScore
+  assert.ok(ratio > 1, 'популярность должна давать небольшой плюс')
+  assert.ok(ratio < 1.1500001, `бонус популярности слишком большой: ${ratio}`)
+
+  // Популярный, но нерелевантный плагин не обгоняет релевантный.
+  const strong = entry({ name: 'backup' })
+  const weakPopular = entry({ name: 'gallery', description: { en: 'backup' }, stars: 999999, downloads: 9999999 })
+  const ranked = rankPlugins([weakPopular, strong], 'backup')
+  assert.equal(ranked[0].plugin, strong)
+})
+
+test('пороги опечаток зависят от длины слова', () => {
+  // Длинное латинское слово: две правки допустимы.
+  assert.equal(rankPlugins([entry({ name: 'generation' })], 'generatoin').length, 1)
+  // Средняя латинская длина: одна правка.
+  assert.equal(rankPlugins([entry({ name: 'kittens' })], 'kittez').length, 1)
+  // Короткие слова не «исправляем»: git и got — разные слова.
+  assert.deepEqual(rankPlugins([entry({ name: 'got' })], 'git'), [])
+  // Кириллица короче четырёх символов тоже не исправляется.
+  assert.deepEqual(rankPlugins([entry({ name: 'кит' })], 'кот'), [])
+})
+
+test('explainMatch возвращает счёт, поля и нормализованный запрос', () => {
+  const timer = entry({ name: 'Timer Tool', description: { en: 'countdown' } })
+  const explained = explainMatch(timer, ' Timer ', { index })
+  assert.ok(explained.score > 0)
+  assert.ok(explained.matchedIn.includes('name'))
+  assert.equal(explained.normalizedQuery, 'timer')
+
+  // Тот же счёт, что и в общей выдаче.
+  assert.equal(rankPlugins([timer], ' Timer ', { index })[0].score, explained.score)
+  // Разбор мусора не падает.
+  assert.deepEqual(explainMatch(timer, '?!', {}), { score: 0, matchedIn: '', normalizedQuery: '' })
+})
+
+test('каталог: учитываются все языки описания и строковые поля', () => {
+  const multi = entry({ name: 'multi', description: { en: 'alpha', ru: 'бета', zh: '伽马' } })
+  assert.ok(rankPlugins([multi], 'бета')[0].score > 0, 'русское описание не найдено')
+  assert.ok(rankPlugins([multi], '伽马')[0].score > 0, 'китайское описание не найдено')
+
+  const files = entry({ name: 'strings', category: ['files'] })
+  assert.ok(rankPlugins([files], 'files')[0].matchedIn.includes('category'))
 })
