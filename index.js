@@ -61,6 +61,7 @@ const VERSION = (() => {
   }
 })()
 const REPO_SLUG = 'Sonnet360/dsh-market-ru'
+const STARTED_AT = Date.now()
 
 let bundled = null
 let bundledStamp = 0
@@ -111,17 +112,31 @@ function normalizeOwn(raw) {
   return { descriptions: clean }
 }
 
+// Один общий промис загрузки: два параллельных первых запроса не должны
+// прочитать файл дважды и разойтись разными объектами (иначе выученные
+// переводы одного запроса теряются при сохранении из другого).
+let ownPromise = null
+
 async function loadOwn() {
-  if (!own) own = normalizeOwn(await readJson(CACHE_FILE, null))
-  return own
+  if (!ownPromise) {
+    ownPromise = readJson(CACHE_FILE, null)
+      .then((raw) => normalizeOwn(raw))
+      .then((value) => {
+        own = value
+        return value
+      })
+  }
+  return ownPromise
 }
 
 let saveTimer = null
-/** Атомарная запись кэша: temp-файл + rename, чтобы не оставить обрезанный JSON. */
-async function persistOwn() {
-  if (!own) return
-  const snapshot = JSON.stringify(own)
-  const tmp = `${CACHE_FILE}.tmp`
+// Запись кэша сериализована: дебаунс и прямой persistOwn() из очистки кэша
+// не должны одновременно писать один и тот же temp-файл.
+let saveQueue = Promise.resolve()
+let saveSeq = 0
+
+async function writeOwnSnapshot(snapshot) {
+  const tmp = `${CACHE_FILE}.${process.pid}.${saveSeq++}.tmp`
   try {
     await mkdir(dirname(CACHE_FILE), { recursive: true })
     await writeFile(tmp, snapshot, 'utf8')
@@ -133,6 +148,17 @@ async function persistOwn() {
       // диск недоступен — молчать нельзя, но и ронять плагин нельзя
     }
   }
+}
+
+/** Атомарная запись кэша: temp-файл + rename, чтобы не оставить обрезанный JSON. */
+function persistOwn() {
+  if (!own) return Promise.resolve()
+  const snapshot = JSON.stringify(own)
+  saveQueue = saveQueue.then(
+    () => writeOwnSnapshot(snapshot),
+    () => writeOwnSnapshot(snapshot),
+  )
+  return saveQueue
 }
 
 function scheduleSave() {
@@ -243,6 +269,9 @@ export function apply(ctx) {
     }
     routes.length = 0
     if (saveTimer) clearTimeout(saveTimer)
+    // Сбрасываем отложенную запись ДО выгрузки: иначе до 2 секунд
+    // выученных переводов теряются при каждом горячем обновлении плагина.
+    if (own) persistOwn().catch(() => {})
   })
 
   // --- кэш словаря и настроек ------------------------------------------------
@@ -308,27 +337,63 @@ export function apply(ctx) {
         }
         try {
           const [base, mine, settings] = await Promise.all([loadBundled(), loadOwn(), loadSettings()])
+          let cacheBytes = 0
+          let cacheMtime = 0
+          try {
+            const info = await stat(CACHE_FILE)
+            cacheBytes = info.size
+            cacheMtime = info.mtimeMs
+          } catch {
+            cacheBytes = 0
+            cacheMtime = 0
+          }
           sendJson(
             response,
             200,
             {
               bundled: Object.keys(base).length,
               learned: Object.keys(mine.descriptions).length,
+              cacheBytes,
+              cacheMtime,
               settingsFile: SETTINGS_FILE,
+              profileDir: profileDir(),
               version: VERSION,
               engine: settings.engine,
+              engines: engineOptions(),
               chain: providerChain(settings),
               requests: usage.requests,
               hits: usage.hits,
               failures: usage.failures,
               byProvider: usage.byProvider,
               lastError: usage.lastError,
+              language: settings.language ?? null,
+              startedAt: STARTED_AT,
+              uptimeMs: Date.now() - STARTED_AT,
             },
             request,
           )
         } catch (error) {
           sendJson(response, 500, { error: String(error?.message ?? error) }, request)
         }
+      },
+    }),
+  )
+
+  register(
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/market-ru/usage/reset',
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: 'method not allowed' }, request)
+          return
+        }
+        usage.requests = 0
+        usage.hits = 0
+        usage.failures = 0
+        usage.byProvider = {}
+        usage.lastError = null
+        sendJson(response, 200, { ok: true }, request)
       },
     }),
   )
@@ -350,6 +415,7 @@ export function apply(ctx) {
             {
               ok: true,
               version: VERSION,
+              enabled: settings.enabled,
               bundled: Object.keys(base).length,
               learned: Object.keys(mine.descriptions).length,
               engine: settings.engine,
@@ -383,33 +449,36 @@ export function apply(ctx) {
         }
         try {
           const payload = await readJsonBody(request)
-          const texts = Array.isArray(payload?.texts)
-            ? payload.texts
-                .filter((text) => typeof text === 'string' && text.trim())
-                .map((text) => (text.length > 4000 ? text.slice(0, 4000) : text))
-                .slice(0, 40)
+          // Ключ кэша — полный исходный текст. Провайдеру отдаём обрезанную
+          // копию (у бесплатных API лимит на строку), но в ответе возвращаем
+          // полный src, иначе клиент не найдёт перевод в словаре.
+          const rawTexts = Array.isArray(payload?.texts)
+            ? payload.texts.filter((text) => typeof text === 'string' && text.trim())
             : []
+          const uniqueTexts = [...new Set(rawTexts)].slice(0, 40)
           const settings = await loadSettings()
           const [base, mine] = await Promise.all([loadBundled(), loadOwn()])
           const items = []
           const pending = []
-          for (const src of texts) {
-            const known = mine.descriptions[src] ?? base[src]
+          const resolveKnown = (src) =>
+            Object.hasOwn(base, src) ? base[src] : Object.hasOwn(mine.descriptions, src) ? mine.descriptions[src] : undefined
+          for (const src of uniqueTexts) {
+            const known = resolveKnown(src)
             if (known) {
               items.push({ src, dst: settings.polish ? polish(known) : known, provider: 'cache' })
               continue
             }
-            if (!settings.autoTranslate) {
+            if (!settings.autoTranslate || settings.enabled === false) {
               items.push({ src, dst: null, skipped: true })
               continue
             }
-            pending.push({ src, index: items.length })
+            pending.push({ src, index: items.length, providerText: src.length > 4000 ? src.slice(0, 4000) : src })
             items.push(null)
           }
           if (pending.length) {
             // Один пакетный запрос вместо N последовательных: в разы быстрее.
             const batch = await translateBatchWithChain(
-              pending.map((entry) => entry.src),
+              pending.map((entry) => entry.providerText),
               { chain: chainFor(settings), configs: settings.providers ?? {}, sl: 'en', tl: 'ru' },
             )
             pending.forEach((entry, position) => {
@@ -472,6 +541,9 @@ export function apply(ctx) {
           const data = await loadOwn()
           const removed = Object.keys(data.descriptions).length
           own = { descriptions: {} }
+          // Сбрасываем и промис загрузки: следующий запрос обязан перечитать
+          // файл, а не отдать устаревший снимок из памяти.
+          ownPromise = Promise.resolve(own)
           await persistOwn()
           clearSecurityCache()
           clearChangelogCache()

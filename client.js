@@ -1,15 +1,15 @@
 /**
- * market-ru client — русификация Plugin Market, русский поиск, безопасность и релизы.
+ * market-ru client — русификация Plugin Market DSH.
  *
- * v2.0.0: интерфейс переписан целиком. Никаких внешних зависимостей — только
- * DOM и нативный fetch, чтобы плагин не тянул React ради собственной панели.
- * Модуль, который рынок импортирует, и кнопка в сайдбаре — единственные точки
- * входа; всё остальное живёт в закрытом замыкании и убирается при выгрузке.
+ * 3.0.0: настройки живут страницей внутри штатного окна настроек DSH
+ * (слот `settings.section`), тема берётся из CSS-переменных приложения,
+ * перевод каталога, русский поиск и аудит безопасности остаются здесь же.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-market-ru',
   factory(require) {
     const nodeRequire = typeof require === 'function' ? require : null
+
     const API = {
       cache: '/market-ru/cache',
       settings: '/market-ru/settings',
@@ -25,10 +25,10 @@ window.__ModuleLoader__.load({
     }
 
     const FALLBACK_SETTINGS = {
+      enabled: true,
       descriptions: true,
       categories: true,
       capabilities: true,
-      ui: true,
       names: false,
       autoTranslate: true,
       polish: true,
@@ -41,77 +41,34 @@ window.__ModuleLoader__.load({
       security: true,
       securityBadges: true,
       animations: true,
+      autoLocale: true,
     }
 
-    const PREFS_KEY = 'dsh-market-ru:prefs-v2'
-    const AUTO_LOCALE_KEY = 'dsh-market-ru:auto-locale-v1'
     const BATCH = 20
-
-    const SVG_NS = 'http://www.w3.org/2000/svg'
-    const ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M4 5h9M8.5 5c0 6-2 9-4.5 11"/><path d="M6.5 10.5c1.5 2.6 3.4 4.3 5.5 5.2"/><path d="M13 20l4-10 4 10"/><path d="M14.6 16.4h4.8"/></svg>`
+    const AUTO_LOCALE_KEY = 'dsh-market-ru:auto-locale-v1'
 
     /* ------------------------------------------------------------------ */
     /* Утилиты                                                            */
     /* ------------------------------------------------------------------ */
-
-    const el = (tag, props, ...children) => {
-      const node = document.createElement(tag)
-      if (props && typeof props === 'object') {
-        for (const [key, value] of Object.entries(props)) {
-          if (value === undefined || value === null || value === false) continue
-          if (key === 'class') node.className = value
-          else if (key === 'text') node.textContent = String(value)
-          else if (key === 'html') node.innerHTML = String(value)
-          else if (key === 'dataset' && typeof value === 'object') Object.assign(node.dataset, value)
-          else if (key === 'style' && typeof value === 'object') Object.assign(node.style, value)
-          else if (key.startsWith('on') && typeof value === 'function')
-            node.addEventListener(key.slice(2).toLowerCase(), value)
-          else if (value === true) node.setAttribute(key, '')
-          else node.setAttribute(key, String(value))
-        }
-      }
-      const append = (kid) => {
-        if (kid === undefined || kid === null || kid === false) return
-        if (Array.isArray(kid)) return kid.forEach(append)
-        node.appendChild(typeof kid === 'string' || typeof kid === 'number' ? document.createTextNode(String(kid)) : kid)
-      }
-      children.forEach(append)
-      return node
-    }
-
-    const svgIcon = (size = 18) => {
-      const wrap = document.createElement('span')
-      wrap.className = 'mr-icon'
-      wrap.innerHTML = ICON_SVG.replace(/width="18" height="18"/, `width="${size}" height="${size}"`)
-      return wrap.firstElementChild ?? wrap
-    }
-
-    // Шестерёнка для отдельной строки «Настройки» в боковой панели.
-    const gearIcon = (size = 18) => {
-      const ns = 'http://www.w3.org/2000/svg'
-      const svg = document.createElementNS(ns, 'svg')
-      svg.setAttribute('viewBox', '0 0 24 24')
-      svg.setAttribute('width', String(size))
-      svg.setAttribute('height', String(size))
-      svg.setAttribute('fill', 'none')
-      svg.setAttribute('stroke', 'currentColor')
-      svg.setAttribute('stroke-width', '1.8')
-      svg.setAttribute('stroke-linecap', 'round')
-      svg.setAttribute('stroke-linejoin', 'round')
-      svg.setAttribute('aria-hidden', 'true')
-      const path = document.createElementNS(ns, 'path')
-      path.setAttribute('d', 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z')
-      const ring = document.createElementNS(ns, 'path')
-      ring.setAttribute('d', 'M19.4 12c0-.5-.06-1-.17-1.47l1.7-1.32-1.9-3.3-2.02.81c-.72-.68-1.6-1.2-2.56-1.5L14.1 3h-4.2l-.35 2.22c-.96.3-1.84.82-2.56 1.5L4.97 5.9 3.07 9.2l1.7 1.32a6.4 6.4 0 0 0 0 2.94l-1.7 1.32 1.9 3.3 2.02-.81c.72.68 1.6 1.2 2.56 1.5l.35 2.22h4.2l.35-2.22c.96-.3 1.84-.82 2.56-1.5l2.02.81 1.9-3.3-1.7-1.32c.11-.47.17-.97.17-1.47Z')
-      svg.append(path, ring)
-      return svg
-    }
 
     const fmtNumber = (value) => {
       const number = Number(value)
       if (!Number.isFinite(number)) return '—'
       if (number >= 1000) return `${(number / 1000).toFixed(number >= 10000 ? 0 : 1)}k`
       return String(number)
+    }
+
+    const fmtBytes = (value) => {
+      const bytes = Number(value)
+      if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б'
+      const units = ['Б', 'КБ', 'МБ', 'ГБ']
+      let index = 0
+      let size = bytes
+      while (size >= 1024 && index < units.length - 1) {
+        size /= 1024
+        index += 1
+      }
+      return `${size >= 10 || index === 0 ? Math.round(size) : size.toFixed(1)} ${units[index]}`
     }
 
     const normalize = (value) =>
@@ -124,6 +81,7 @@ window.__ModuleLoader__.load({
 
     const STOPWORDS = new Set(['по', 'на', 'в', 'во', 'для', 'и', 'с', 'со', 'из', 'от', 'до', 'к', 'ко', 'о', 'об', 'обо', 'при', 'без', 'под', 'над', 'за', 'то', 'же', 'ли', 'бы', 'the', 'a', 'an', 'of', 'for', 'to', 'with', 'and', 'in', 'on', 'at', 'by'])
     const boundaryCache = new Map()
+
     /** Совпадение с началом слова: voice ≠ invoice, но «миграц» = «миграции». */
     const wordStart = (haystack, term) => {
       let pattern = boundaryCache.get(term)
@@ -137,23 +95,10 @@ window.__ModuleLoader__.load({
       }
       return pattern.test(haystack)
     }
+
     const stemRu = (word) => {
       if (!/[а-я]/i.test(word) || word.length < 5) return word
       return word.replace(/(иями|ями|ами|ов|ев|ей|ий|ый|ая|ое|ые|ых|их|ую|юю|а|я|ы|и|е|у|о)$/u, '')
-    }
-
-    const initials = (name) => {
-      const text = String(name ?? '?').replace(/^@/, '')
-      return text.slice(0, 1).toUpperCase()
-    }
-
-    const plural = (number, forms) => {
-      const value = Math.abs(Number(number) || 0) % 100
-      const tail = value % 10
-      if (value > 10 && value < 20) return forms[2]
-      if (tail > 1 && tail < 5) return forms[1]
-      if (tail === 1) return forms[0]
-      return forms[2]
     }
 
     const request = async (path, options) => {
@@ -176,137 +121,313 @@ window.__ModuleLoader__.load({
       })
 
     /* ------------------------------------------------------------------ */
-    /* Стили                                                              */
+    /* Стили: палитра берётся из темы DSH, фолбэки — для старого ядра.     */
     /* ------------------------------------------------------------------ */
 
     const CSS = `
-    :root, .mr-scope {
-      --mr-bg: #FAF7F2;
-      --mr-card: #FFFFFF;
-      --mr-card-soft: #F6F1E9;
-      --mr-ink: #3B372E;
-      --mr-muted: #857D6E;
-      --mr-line: #E9E2D6;
-      --mr-accent: #D97757;
-      --mr-accent-ink: #8A4A31;
-      --mr-accent-soft: #F6E7DF;
-      --mr-ok: #5F7F62;
-      --mr-warn: #B07C2F;
-      --mr-bad: #B0503C;
-      --mr-radius: 16px;
-      --mr-shadow: 0 24px 70px rgba(59, 55, 46, .22), 0 2px 8px rgba(59, 55, 46, .08);
+    .mr-page {
+      --mr-bg: var(--dsw-alias-bg-base, #faf9f6);
+      --mr-surface: var(--dsw-alias-settings-card-fill, #ffffff);
+      --mr-sunken: var(--dsw-alias-bg-module-platform, #f4f1ea);
+      --mr-line: var(--dsw-alias-border-l2, #e6e1d6);
+      --mr-line-soft: var(--dsw-alias-border-l1, #efeae0);
+      --mr-ink: var(--dsw-alias-label-primary, #2e2a24);
+      --mr-ink-secondary: var(--dsw-alias-label-secondary, #57524a);
+      --mr-muted: var(--dsw-alias-label-tertiary, #837b6f);
+      --mr-accent: var(--dsw-alias-state-business-primary, #c96442);
+      --mr-accent-ink: var(--dsw-alias-state-business-primary, #a8502f);
+      --mr-accent-soft: color-mix(in srgb, var(--mr-accent) 12%, transparent);
+      --mr-ok: var(--dsw-alias-state-success-primary, #4d7c54);
+      --mr-warn: var(--dsw-alias-state-warn-primary, #a4711f);
+      --mr-bad: var(--dsw-alias-state-error-primary, #a8402f);
+      --mr-ring: var(--dsw-focus-ring-color, color-mix(in srgb, var(--mr-accent) 38%, transparent));
+      --mr-radius: var(--dsw-radius-lg, 12px);
+      --mr-radius-sm: var(--dsw-radius-md, 8px);
+      display: flex;
+      height: 100%;
+      min-height: 0;
+      color: var(--mr-ink);
+      background: var(--mr-bg);
+      font-family: var(--dsw-font-family, ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif);
+      font-size: 14px;
+      line-height: 1.5;
     }
-    .mr-scope, .mr-scope * { box-sizing: border-box; }
-    .mr-scope { font-family: ui-sans-serif, -apple-system, "Segoe UI", "Inter", Roboto, sans-serif; color: var(--mr-ink); font-size: 14px; line-height: 1.45; }
-    .mr-backdrop { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(43, 39, 31, .38); backdrop-filter: blur(3px); animation: mr-fade .16s ease-out; }
-    .mr-shell { display: flex; flex-direction: column; width: min(900px, 96vw); height: min(740px, 88vh); background: var(--mr-bg); border: 1px solid var(--mr-line); border-radius: 22px; box-shadow: var(--mr-shadow); overflow: hidden; animation: mr-rise .2s ease-out; }
-    .mr-head { display: flex; align-items: center; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid var(--mr-line); background: linear-gradient(180deg, #FFFDFA, var(--mr-bg)); }
-    .mr-logo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #fff; background: linear-gradient(145deg, #E08A66, #C9613F); box-shadow: 0 6px 16px rgba(201, 97, 63, .28); flex: none; }
-    .mr-head-titles { flex: 1; min-width: 0; }
-    .mr-head-title { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
-    .mr-head-sub { color: var(--mr-muted); font-size: 12.5px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .mr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: var(--mr-accent-soft); color: var(--mr-accent-ink); font-size: 11.5px; font-weight: 600; }
-    .mr-iconbtn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--mr-muted); cursor: pointer; }
-    .mr-iconbtn:hover { background: var(--mr-card-soft); color: var(--mr-ink); }
-    .mr-body { display: flex; flex: 1; min-height: 0; }
-    .mr-tabs { width: 224px; flex: none; padding: 14px 10px; overflow-y: auto; border-right: 1px solid var(--mr-line); background: var(--mr-bg); }
-    .mr-tab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; margin-bottom: 2px; border: 0; border-radius: 10px; background: transparent; color: var(--mr-ink); font: inherit; text-align: left; cursor: pointer; }
-    .mr-tab:hover { background: rgba(233, 226, 214, .55); }
-    .mr-tab[aria-selected="true"] { background: var(--mr-card); box-shadow: 0 1px 2px rgba(59,55,46,.08), inset 0 0 0 1px var(--mr-line); font-weight: 620; }
-    .mr-tab em { font-style: normal; font-size: 15px; width: 20px; text-align: center; }
-    .mr-content { flex: 1; min-width: 0; overflow-y: auto; padding: 22px 26px 90px; }
-    .mr-content h2 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.01em; }
-    .mr-content .mr-lead { color: var(--mr-muted); font-size: 13px; margin: 0 0 18px; }
-    .mr-card { background: var(--mr-card); border: 1px solid var(--mr-line); border-radius: var(--mr-radius); padding: 16px 18px; margin-bottom: 12px; }
-    .mr-card-title { display: flex; align-items: center; gap: 8px; font-weight: 620; margin-bottom: 2px; }
-    .mr-card-hint { color: var(--mr-muted); font-size: 12.5px; }
-    .mr-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--mr-line); }
-    .mr-row:first-of-type { border-top: 0; }
+    .mr-page *, .mr-page *::before, .mr-page *::after { box-sizing: border-box; }
+    .mr-page button, .mr-page input, .mr-page select, .mr-page textarea { font: inherit; color: inherit; }
+
+    .mr-nav {
+      width: 216px;
+      flex: none;
+      overflow-y: auto;
+      padding: 14px 10px;
+      border-right: 1px solid var(--mr-line);
+      background: var(--mr-bg);
+    }
+    .mr-nav-title {
+      padding: 0 10px 10px;
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--mr-muted);
+    }
+    .mr-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      margin-bottom: 2px;
+      border: 0;
+      border-radius: var(--mr-radius-sm);
+      background: transparent;
+      color: var(--mr-ink-secondary);
+      text-align: left;
+      cursor: pointer;
+      transition: background .14s ease, color .14s ease;
+    }
+    .mr-nav-item:hover { background: var(--mr-sunken); color: var(--mr-ink); }
+    .mr-nav-item[aria-current="true"] {
+      background: var(--mr-surface);
+      color: var(--mr-ink);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--mr-line), 0 1px 2px rgba(0,0,0,.05);
+    }
+    .mr-nav-item svg { flex: none; opacity: .85; }
+    .mr-nav-item[aria-current="true"] svg { color: var(--mr-accent); opacity: 1; }
+
+    .mr-main { flex: 1; min-width: 0; overflow-y: auto; }
+    .mr-content { max-width: 760px; padding: 26px 30px 64px; }
+    .mr-header { margin-bottom: 22px; }
+    .mr-header h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.015em; }
+    .mr-header p { margin: 6px 0 0; color: var(--mr-muted); font-size: 13px; }
+
+    .mr-card {
+      background: var(--mr-surface);
+      border: 1px solid var(--mr-line);
+      border-radius: var(--mr-radius);
+      padding: 16px 18px;
+      margin-bottom: 12px;
+    }
+    .mr-card-title { font-weight: 620; font-size: 14px; }
+    .mr-card-sub { color: var(--mr-muted); font-size: 12.5px; margin-top: 3px; }
+
+    .mr-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 13px 0;
+      border-top: 1px solid var(--mr-line-soft);
+    }
+    .mr-row:first-of-type { border-top: 0; padding-top: 2px; }
+    .mr-row:last-of-type { padding-bottom: 2px; }
     .mr-row-main { flex: 1; min-width: 0; }
-    .mr-row-name { font-weight: 560; }
+    .mr-row-name { font-weight: 550; }
     .mr-row-hint { color: var(--mr-muted); font-size: 12.5px; margin-top: 2px; }
-    .mr-switch { position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px; border: 1px solid var(--mr-line); background: #EDE7DC; cursor: pointer; transition: background .18s ease, border-color .18s ease; padding: 0; }
-    .mr-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(59,55,46,.3); transition: transform .18s ease; }
+
+    .mr-switch {
+      position: relative;
+      flex: none;
+      width: 40px;
+      height: 23px;
+      padding: 0;
+      border: 1px solid var(--mr-line);
+      border-radius: 999px;
+      background: var(--mr-sunken);
+      cursor: pointer;
+      transition: background .16s ease, border-color .16s ease;
+    }
+    .mr-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--mr-surface);
+      box-shadow: 0 1px 3px rgba(0,0,0,.25);
+      transition: transform .16s ease;
+    }
     .mr-switch[aria-checked="true"] { background: var(--mr-accent); border-color: var(--mr-accent); }
-    .mr-switch[aria-checked="true"]::after { transform: translateX(18px); }
-    .mr-switch:focus-visible { outline: 2px solid var(--mr-accent); outline-offset: 2px; }
-    .mr-field { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; }
-    .mr-field label { font-size: 12.5px; font-weight: 560; color: var(--mr-ink); }
+    .mr-switch[aria-checked="true"]::after { transform: translateX(17px); }
+    .mr-switch:focus-visible { outline: 2px solid var(--mr-ring); outline-offset: 2px; }
+
+    .mr-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 4px; }
+    .mr-field > label { font-size: 12.5px; font-weight: 600; color: var(--mr-ink-secondary); }
     .mr-field .mr-hint { color: var(--mr-muted); font-size: 12px; }
-    .mr-input, .mr-select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--mr-line); background: #FFFDFA; color: var(--mr-ink); font: inherit; }
-    .mr-input:focus, .mr-select:focus { outline: none; border-color: var(--mr-accent); box-shadow: 0 0 0 3px rgba(217, 119, 87, .14); }
-    .mr-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--mr-line); background: var(--mr-card); color: var(--mr-ink); font: inherit; font-weight: 560; cursor: pointer; transition: background .15s ease, transform .05s ease; }
-    .mr-btn:hover { background: var(--mr-card-soft); }
-    .mr-btn:active { transform: translateY(1px); }
+    .mr-input, .mr-select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--mr-line);
+      border-radius: var(--mr-radius-sm);
+      background: var(--mr-surface);
+      color: var(--mr-ink);
+      transition: border-color .14s ease, box-shadow .14s ease;
+    }
+    .mr-input:focus, .mr-select:focus {
+      outline: none;
+      border-color: var(--mr-accent);
+      box-shadow: 0 0 0 3px var(--mr-ring);
+    }
+    .mr-input::placeholder { color: var(--mr-muted); }
+
+    .mr-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border: 1px solid var(--mr-line);
+      border-radius: var(--mr-radius-sm);
+      background: var(--mr-surface);
+      color: var(--mr-ink);
+      font-weight: 550;
+      cursor: pointer;
+      transition: background .14s ease, border-color .14s ease, opacity .14s ease;
+    }
+    .mr-btn:hover { background: var(--mr-sunken); }
+    .mr-btn:focus-visible { outline: 2px solid var(--mr-ring); outline-offset: 2px; }
+    .mr-btn[disabled] { opacity: .55; cursor: default; }
     .mr-btn--primary { background: var(--mr-accent); border-color: var(--mr-accent); color: #fff; }
-    .mr-btn--primary:hover { background: #CC6A4B; }
-    .mr-btn--ghost { border-color: transparent; background: transparent; color: var(--mr-muted); }
-    .mr-btn--ghost:hover { background: var(--mr-card-soft); color: var(--mr-ink); }
-    .mr-btn[disabled] { opacity: .5; cursor: default; }
-    .mr-btn--sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
-    .mr-foot { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--mr-line); background: var(--mr-bg); }
-    .mr-foot .mr-status { flex: 1; color: var(--mr-muted); font-size: 12.5px; min-height: 18px; }
-    .mr-status--ok { color: var(--mr-ok); }
-    .mr-status--bad { color: var(--mr-bad); }
-    .mr-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--mr-card-soft); }
-    .mr-badge--ok { background: #E9F0E7; color: #44603F; }
-    .mr-badge--warn { background: #F7EEDB; color: #7E5A1C; }
-    .mr-badge--bad { background: #F7E3DE; color: #8C3B2B; }
-    .mr-badge--muted { background: #EFEAE0; color: #6E6759; }
-    .mr-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; background: var(--mr-card-soft); color: var(--mr-muted); }
-    .mr-mark { background: #FBE3C8; color: inherit; border-radius: 4px; padding: 0 2px; }
-    .mr-toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 2147483100; padding: 10px 16px; border-radius: 12px; background: #3B372E; color: #FBF8F2; font-size: 13px; box-shadow: var(--mr-shadow); animation: mr-rise .18s ease-out; max-width: 80vw; }
-    .mr-toast--bad { background: #7E2F22; }
-    .mr-fab-stack { position: fixed; left: 16px; bottom: 16px; z-index: 2147482000; display: flex; flex-direction: column; gap: 8px; }
-    .mr-fab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mr-line); background: var(--mr-card); color: var(--mr-ink); box-shadow: 0 8px 24px rgba(59,55,46,.16); cursor: pointer; font: inherit; font-size: 13px; font-weight: 560; }
-    .mr-fab:hover { border-color: var(--mr-accent); color: var(--mr-accent-ink); }
-    .mr-panel { position: fixed; left: 16px; bottom: 16px; z-index: 2147483050; width: min(560px, 94vw); max-height: min(76vh, 720px); display: flex; flex-direction: column; background: var(--mr-bg); border: 1px solid var(--mr-line); border-radius: 18px; box-shadow: var(--mr-shadow); overflow: hidden; animation: mr-rise .18s ease-out; }
-    .mr-panel-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--mr-line); background: linear-gradient(180deg, #FFFDFA, var(--mr-bg)); }
-    .mr-search-row { display: flex; align-items: center; gap: 8px; }
-    .mr-search { flex: 1; padding: 10px 12px 10px 34px; border-radius: 11px; border: 1px solid var(--mr-line); background: #FFFDFA; font: inherit; color: var(--mr-ink); }
-    .mr-search:focus { outline: none; border-color: var(--mr-accent); box-shadow: 0 0 0 3px rgba(217,119,87,.14); }
-    .mr-search-wrap { position: relative; flex: 1; }
-    .mr-search-wrap .mr-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--mr-muted); display: flex; }
-    .mr-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--mr-line); }
-    .mr-chipbtn { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--mr-line); background: var(--mr-card); color: var(--mr-muted); font: inherit; font-size: 12px; cursor: pointer; }
-    .mr-chipbtn[aria-pressed="true"] { border-color: var(--mr-accent); background: var(--mr-accent-soft); color: var(--mr-accent-ink); font-weight: 600; }
-    .mr-results { flex: 1; overflow-y: auto; padding: 10px 12px 16px; }
-    .mr-result { padding: 12px 12px 10px; border-radius: 13px; border: 1px solid transparent; }
-    .mr-result + .mr-result { border-top: 1px solid var(--mr-line); border-radius: 0; }
-    .mr-result:hover { background: var(--mr-card); border-color: var(--mr-line); }
-    .mr-result-head { display: flex; align-items: baseline; gap: 8px; }
-    .mr-result-name { font-weight: 620; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mr-btn--primary:hover { background: var(--mr-accent-ink); border-color: var(--mr-accent-ink); }
+    .mr-btn--ghost { background: transparent; border-color: transparent; color: var(--mr-muted); }
+    .mr-btn--ghost:hover { background: var(--mr-sunken); color: var(--mr-ink); }
+    .mr-btn--danger { color: var(--mr-bad); border-color: color-mix(in srgb, var(--mr-bad) 34%, transparent); background: transparent; }
+    .mr-btn--danger:hover { background: color-mix(in srgb, var(--mr-bad) 8%, transparent); }
+    .mr-btn--sm { padding: 5px 10px; font-size: 12.5px; border-radius: 7px; }
+
+    .mr-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--mr-sunken);
+      color: var(--mr-ink-secondary);
+    }
+    .mr-badge--ok { background: color-mix(in srgb, var(--mr-ok) 14%, transparent); color: var(--mr-ok); }
+    .mr-badge--warn { background: color-mix(in srgb, var(--mr-warn) 15%, transparent); color: var(--mr-warn); }
+    .mr-badge--bad { background: color-mix(in srgb, var(--mr-bad) 13%, transparent); color: var(--mr-bad); }
+    .mr-badge--accent { background: var(--mr-accent-soft); color: var(--mr-accent-ink); }
+
+    .mr-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .mr-chip {
+      padding: 4px 10px;
+      border: 1px solid var(--mr-line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--mr-muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .mr-chip[aria-pressed="true"] {
+      border-color: var(--mr-accent);
+      background: var(--mr-accent-soft);
+      color: var(--mr-accent-ink);
+      font-weight: 600;
+    }
+
+    .mr-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .mr-stat {
+      flex: 1 1 150px;
+      padding: 12px 14px;
+      border: 1px solid var(--mr-line);
+      border-radius: var(--mr-radius-sm);
+      background: var(--mr-sunken);
+    }
+    .mr-stat b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+    .mr-stat span { color: var(--mr-muted); font-size: 12px; }
+
+    .mr-empty { padding: 26px 16px; text-align: center; color: var(--mr-muted); font-size: 13px; }
+    .mr-sep { height: 1px; background: var(--mr-line-soft); margin: 16px 0; }
+    .mr-note { color: var(--mr-muted); font-size: 12.5px; }
+    .mr-code {
+      font-family: var(--dsw-font-family-mono, ui-monospace, "SFMono-Regular", Consolas, monospace);
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--mr-sunken);
+      color: var(--mr-ink-secondary);
+      word-break: break-all;
+    }
+
+    .mr-chain { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .mr-chain-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--mr-line);
+      border-radius: var(--mr-radius-sm);
+      background: var(--mr-surface);
+    }
+    .mr-chain-index {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--mr-sunken);
+      color: var(--mr-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .mr-chain-name { flex: 1; min-width: 0; }
+    .mr-chain-actions { display: flex; gap: 4px; }
+
+    .mr-result {
+      padding: 11px 12px;
+      border: 1px solid var(--mr-line-soft);
+      border-radius: var(--mr-radius-sm);
+      margin-top: 8px;
+      background: var(--mr-surface);
+    }
+    .mr-result-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .mr-result-name { font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mr-result-owner { color: var(--mr-muted); font-size: 12px; flex: none; }
-    .mr-result-desc { color: #4E4A40; font-size: 12.8px; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .mr-result-meta { display: flex; gap: 10px; align-items: center; color: var(--mr-muted); font-size: 11.8px; margin-top: 7px; flex-wrap: wrap; }
-    .mr-result-actions { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
-    .mr-empty { padding: 34px 20px; text-align: center; color: var(--mr-muted); font-size: 13px; }
-    .mr-sec { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--mr-card); border: 1px dashed var(--mr-line); font-size: 12.6px; }
-    .mr-sec h4 { margin: 0 0 6px; font-size: 12.6px; display: flex; gap: 6px; align-items: center; }
-    .mr-sec ul { margin: 6px 0 0; padding-left: 18px; color: #4E4A40; }
-    .mr-sec li { margin: 3px 0; }
-    .mr-sec .mr-fact { color: var(--mr-muted); }
-    .mr-rel { border-left: 3px solid var(--mr-accent); }
-    .mr-rel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .mr-rel-ver { font-size: 16px; font-weight: 680; letter-spacing: -.01em; }
-    .mr-rel-date { color: var(--mr-muted); font-size: 12.4px; }
-    .mr-rel-sec { margin-top: 10px; }
-    .mr-rel-sec-title { font-size: 12.6px; font-weight: 640; color: var(--mr-accent-ink); display: flex; gap: 6px; }
-    .mr-rel-sec ul { margin: 4px 0 0; padding-left: 20px; color: #4E4A40; font-size: 12.8px; }
-    .mr-rel-sec li { margin: 3px 0; }
-    .mr-skel { border-radius: 10px; background: linear-gradient(90deg, #EFE9DE 25%, #F7F2E9 37%, #EFE9DE 63%); background-size: 400% 100%; animation: mr-shimmer 1.3s infinite linear; }
-    .mr-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(133,125,110,.3); border-top-color: var(--mr-accent); animation: mr-rot .7s linear infinite; display: inline-block; }
-    .mr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .mr-nav-hidden { display: none !important; }
-    @keyframes mr-fade { from { opacity: 0 } to { opacity: 1 } }
-    @keyframes mr-rise { from { opacity: 0; transform: translateY(8px) scale(.99) } to { opacity: 1; transform: none } }
-    @keyframes mr-shimmer { from { background-position: 100% 0 } to { background-position: -100% 0 } }
-    @keyframes mr-rot { to { transform: rotate(360deg) } }
+    .mr-result-desc { color: var(--mr-ink-secondary); font-size: 12.8px; margin-top: 5px; }
+    .mr-result-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--mr-muted); font-size: 11.8px; margin-top: 7px; }
+    .mr-mark { background: color-mix(in srgb, var(--mr-accent) 22%, transparent); border-radius: 4px; padding: 0 2px; }
+
+    .mr-spin {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid color-mix(in srgb, var(--mr-muted) 30%, transparent);
+      border-top-color: var(--mr-accent);
+      animation: mr-rot .7s linear infinite;
+    }
+    .mr-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%);
+      z-index: 2147483000;
+      max-width: 80vw;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--mr-ink, #2e2a24);
+      color: var(--mr-bg, #fff);
+      font-size: 13px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.24);
+      animation: mr-rise .16s ease-out;
+    }
+    .mr-toast--bad { background: #7e2f22; color: #fff; }
     .mr-noanim, .mr-noanim * { animation: none !important; transition: none !important; }
+    @keyframes mr-rot { to { transform: rotate(360deg); } }
+    @keyframes mr-rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @media (max-width: 900px) {
+      .mr-nav { width: 168px; }
+      .mr-content { padding: 20px 18px 56px; }
+    }
     `
 
     /* ------------------------------------------------------------------ */
-    /* Состояние                                                          */
+    /* Состояние и данные с хоста                                         */
     /* ------------------------------------------------------------------ */
 
     const state = {
@@ -325,37 +446,27 @@ window.__ModuleLoader__.load({
       installed: null,
       index: null,
       synonyms: null,
-      prefs: { cats: [], sort: 'relevance', query: '' },
-      view: null,
       busy: 0,
       toastTimer: null,
       security: new Map(),
       changelog: new Map(),
       releases: null,
+      teardownHandlers: [],
     }
 
     const ctxRef = { ctx: null }
 
-    const loadPrefs = () => {
-      try {
-        const raw = window.localStorage.getItem(PREFS_KEY)
-        if (raw) state.prefs = { ...state.prefs, ...JSON.parse(raw) }
-      } catch {
-        /* приватный режим — живём без сохранения фильтров */
-      }
+    const toast = (message, bad = false) => {
+      document.querySelectorAll('.mr-toast').forEach((node) => node.remove())
+      const node = document.createElement('div')
+      node.className = `mr-toast mr-page${bad ? ' mr-toast--bad' : ''}`
+      node.setAttribute('role', 'status')
+      node.setAttribute('data-market-ru', 'toast')
+      node.textContent = message
+      document.body.appendChild(node)
+      clearTimeout(state.toastTimer)
+      state.toastTimer = setTimeout(() => node.remove(), 3600)
     }
-
-    const savePrefs = () => {
-      try {
-        window.localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs))
-      } catch {
-        /* не критично */
-      }
-    }
-
-    /* ------------------------------------------------------------------ */
-    /* Данные с хоста                                                     */
-    /* ------------------------------------------------------------------ */
 
     const loadHostData = async () => {
       const [cache, settingsPayload] = await Promise.all([
@@ -388,6 +499,7 @@ window.__ModuleLoader__.load({
         state.settings = { ...state.settings, ...body.settings }
         state.meta = body
         state.ready = body.ready ?? state.ready
+        state.providers = body.providers ?? state.providers
       }
       return ok
     }
@@ -398,7 +510,7 @@ window.__ModuleLoader__.load({
         state.dict.clear()
         state.security.clear()
         state.changelog.clear()
-        // Возвращаем кураторский словарь с хоста, иначе описания станут английскими.
+        // Кураторский словарь снова приходит с хоста, иначе описания станут английскими.
         await loadHostData().catch(() => {})
         pump()
         toast(`Кэш очищен — удалено ${body?.removed ?? 0} переводов`)
@@ -409,7 +521,7 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ */
-    /* Перевод (интерцепт рынка)                                          */
+    /* Перевод каталога (интерцепт запросов рынка)                        */
     /* ------------------------------------------------------------------ */
 
     const pump = async () => {
@@ -421,7 +533,6 @@ window.__ModuleLoader__.load({
           batch.forEach((text) => state.pending.delete(text))
           const { ok, body } = await postJson(API.translate, { texts: batch }).catch(() => ({ ok: false }))
           if (!ok) {
-            // Не теряем строки: вернём в очередь и подождём следующего вызова pump().
             batch.forEach((text) => state.pending.add(text))
             break
           }
@@ -435,6 +546,7 @@ window.__ModuleLoader__.load({
     }
 
     const localize = (source) => {
+      if (!state.settings.enabled) return null
       if (typeof source !== 'string' || !source.trim()) return null
       const translated = state.dict.get(source)
       if (translated) return translated
@@ -489,6 +601,16 @@ window.__ModuleLoader__.load({
       return payload
     }
 
+    const rememberRegistry = (payload) => {
+      const plugins = payload?.registry?.plugins ?? payload?.plugins
+      if (Array.isArray(plugins) && plugins.length) {
+        state.plugins = plugins
+        state.index = null
+      }
+      const installed = payload?.installed
+      if (Array.isArray(installed)) state.installed = new Set(installed.map((item) => (typeof item === 'string' ? item : item?.name)).filter(Boolean))
+    }
+
     const installInterception = () => {
       const original = window.fetch
       if (!original) return () => {}
@@ -505,7 +627,7 @@ window.__ModuleLoader__.load({
           rememberRegistry(translated)
           pump()
           const headers = new Headers(response.headers)
-          // Тело мы отдаём в plain-виде: снимаем заголовки сжатия и старую длину.
+          // Тело отдаём в plain-виде: снимаем заголовки сжатия и старую длину.
           headers.delete('content-encoding')
           headers.delete('content-length')
           return new Response(JSON.stringify(translated), {
@@ -524,18 +646,8 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const rememberRegistry = (payload) => {
-      const plugins = payload?.registry?.plugins ?? payload?.plugins
-      if (Array.isArray(plugins) && plugins.length) {
-        state.plugins = plugins
-        state.index = null
-      }
-      const installed = payload?.installed
-      if (Array.isArray(installed)) state.installed = new Set(installed.map((item) => (typeof item === 'string' ? item : item?.name)).filter(Boolean))
-    }
-
     /* ------------------------------------------------------------------ */
-    /* Поиск                                                              */
+    /* Русский поиск                                                      */
     /* ------------------------------------------------------------------ */
 
     const loadSynonyms = async () => {
@@ -550,15 +662,6 @@ window.__ModuleLoader__.load({
       const { ok, body } = await request('/dsh-market/registry').catch(() => ({ ok: false }))
       if (ok) rememberRegistry(body)
       return state.plugins ?? []
-    }
-
-    const ensureInstalled = async () => {
-      if (state.installed) return state.installed
-      const { ok, body } = await request('/dsh-market/installed').catch(() => ({ ok: false }))
-      if (ok && Array.isArray(body?.installed)) {
-        state.installed = new Set(body.installed.map((item) => (typeof item === 'string' ? item : item?.name)).filter(Boolean))
-      }
-      return state.installed ?? new Set()
     }
 
     const categoryOf = (doc, categories) => {
@@ -616,13 +719,14 @@ window.__ModuleLoader__.load({
       })
     }
 
-    const search = async (query, categoryIds, sort) => {
+    const searchPlugins = async (query, categoryIds, sort) => {
       const index = await buildIndex()
       const synonyms = state.synonyms ?? { groups: [], categories: [] }
       const normalizedQuery = normalize(query)
       const tokens = normalizedQuery
         .split(' ')
-        .filter((token) => (token && token.length > 1 || /\d/.test(token)) && !STOPWORDS.has(token))
+        .filter((token) => (token && token.length > 1) || /\d/.test(token))
+        .filter((token) => !STOPWORDS.has(token))
       if (!/[\p{L}\p{N}]/u.test(normalizedQuery)) return []
       const expanded = state.settings.searchRu && state.settings.searchSynonyms ? expandTokens(tokens, synonyms) : tokens.map((token) => new Set([token]))
       const wanted = new Set(categoryIds ?? [])
@@ -663,1067 +767,1005 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ */
-    /* Мелкие UI-примитивы                                                */
+    /* React-слой страницы настроек                                       */
     /* ------------------------------------------------------------------ */
 
-    const toast = (message, bad = false) => {
-      document.querySelectorAll('.mr-toast').forEach((node) => node.remove())
-      const node = el('div', { class: `mr-toast mr-scope${bad ? ' mr-toast--bad' : ''}`, role: 'status', text: message })
-      document.body.appendChild(node)
-      clearTimeout(state.toastTimer)
-      state.toastTimer = setTimeout(() => node.remove(), 3600)
-    }
+    const React = nodeRequire ? nodeRequire('react') : null
+    const h = React ? React.createElement : null
 
-    const spinner = () => el('span', { class: 'mr-spin', 'aria-hidden': 'true' })
-
-    const toggle = (checked, onChange, label) => {
-      const button = el('button', { class: 'mr-switch', type: 'button', role: 'switch', 'aria-checked': checked ? 'true' : 'false', 'aria-label': label ?? 'Переключатель' })
-      button.addEventListener('click', () => {
-        const next = button.getAttribute('aria-checked') !== 'true'
-        button.setAttribute('aria-checked', next ? 'true' : 'false')
-        onChange(next)
-      })
-      return button
-    }
-
-    const switchRow = (title, hint, key) => {
-      const checked = Boolean(state.settings[key])
-      return el(
-        'div',
-        { class: 'mr-row' },
-        el('div', { class: 'mr-row-main' },
-          el('div', { class: 'mr-row-name', text: title }),
-          hint ? el('div', { class: 'mr-row-hint', text: hint }) : null),
-        toggle(checked, async (next) => {
-          state.settings[key] = next
-          const ok = await saveSettings({ [key]: next })
-          if (!ok) toast('Не удалось сохранить настройку', true)
-        }, title),
-      )
-    }
-
-    const field = (label, control, hint) =>
-      el('div', { class: 'mr-field' }, el('label', { text: label }), control, hint ? el('div', { class: 'mr-hint', text: hint }) : null)
-
-    const badge = (kind, text) => el('span', { class: `mr-badge mr-badge--${kind}`, text })
-
-    const highlight = (text, terms) => {
-      const fragment = document.createDocumentFragment()
-      if (!terms?.length) {
-        fragment.append(document.createTextNode(text))
-        return fragment
-      }
-      const sorted = [...terms].sort((a, b) => b.length - a.length).filter((term) => term.length > 1)
-      const pattern = new RegExp(`(${sorted.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
-      let last = 0
-      for (const match of text.matchAll(pattern)) {
-        if (match.index > last) fragment.append(document.createTextNode(text.slice(last, match.index)))
-        fragment.append(el('mark', { class: 'mr-mark', text: match[0] }))
-        last = match.index + match[0].length
-      }
-      if (last < text.length) fragment.append(document.createTextNode(text.slice(last)))
-      return fragment
-    }
-
-    const closeOverlay = () => {
-      if (state.view?.close) state.view.close()
-      state.view = null
-    }
-
-    // Модалка живёт в собственном Shadow DOM: глобальные стили приложения
-    // (тёмная тема, фиолетовые акценты, сбросы кнопок и полей) до неё не
-    // достают, поэтому кремовая палитра Claude рендерится такой, какой
-    // задумана, а не «белой с фиолетовым». Но если в конкретном окне Shadow
-    // DOM не отрисовался (Electron/WebView иногда ведут себя странно), тот же
-    // узел монтируется в обычный DOM с нашим же CSS — иначе пользователь
-    // нажимает «Настройки» и не видит ничего.
-    const mountOverlayNode = (node, useShadow) => {
-      const host = document.createElement('div')
-      host.setAttribute('data-market-ru-overlay', '1')
-      host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;'
-      const scope = el('div', { class: `mr-scope${state.settings.animations ? '' : ' mr-noanim'}` }, node)
-      if (useShadow) {
-        const shadow = host.attachShadow({ mode: 'open' })
-        try {
-          const sheet = new CSSStyleSheet()
-          sheet.replaceSync(CSS)
-          shadow.adoptedStyleSheets = [sheet]
-        } catch {
-          const fallbackStyle = document.createElement('style')
-          fallbackStyle.textContent = CSS
-          shadow.appendChild(fallbackStyle)
-        }
-        // Внутри Shadow DOM :root не матчится, поэтому переменные палитры
-        // объявляет сам .mr-scope (селектор `:root, .mr-scope` в CSS).
-        shadow.appendChild(scope)
-      } else {
-        installStyle()
-        host.appendChild(scope)
-      }
-      document.body.appendChild(host)
-      return { host, scope }
-    }
-
-    const showOverlay = (node) => {
-      closeOverlay()
-      const previousFocus = document.activeElement
-      let mounted = null
-      try {
-        mounted = mountOverlayNode(node, true)
-      } catch (error) {
-        console.error('[market-ru] shadow overlay failed, using light DOM', error)
-      }
-      // Проверяем, что окно реально отрисовалось, и при нулевом размере
-      // пересобираем его в обычном DOM — настройки должны открываться всегда.
-      if (!mounted || mounted.host.getBoundingClientRect().width < 2) {
-        mounted?.host.remove()
-        mounted = mountOverlayNode(node, false)
-      }
-      const { host, scope } = mounted
-      // Иногда окно отрисовывается, но оказывается под слоем приложения
-      // (портал, top-layer, stacking context). В этом случае поднимаем его
-      // на самый верх и перевешиваем в конец документа.
-      const coversPoint = (element) => {
-        if (!element) return false
-        if (element === host || host.contains(element)) return true
-        try {
-          return element.getRootNode?.()?.host === host
-        } catch {
-          return false
-        }
-      }
-      const ensureOnTop = () => {
-        const rect = host.getBoundingClientRect()
-        if (rect.width < 2) return false
-        const x = rect.left + rect.width / 2
-        const y = rect.top + Math.min(120, rect.height / 2)
-        if (coversPoint(document.elementFromPoint(x, y))) return true
-        host.style.zIndex = '2147483647'
-        if (document.documentElement.lastElementChild !== host) document.documentElement.appendChild(host)
-        return coversPoint(document.elementFromPoint(x, y))
-      }
-      if (!ensureOnTop()) console.error('[market-ru] overlay may be occluded')
-      // Начальный фокус внутрь диалога, чтобы Tab не уходил под затемнение.
-      const focusable = scope.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
-      focusable?.focus?.()
-      const onKey = (event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          closeOverlay()
-        }
-      }
-      window.addEventListener('keydown', onKey)
-      state.view = {
-        node: host,
-        close: () => {
-          window.removeEventListener('keydown', onKey)
-          host.remove()
-          previousFocus?.focus?.()
+    const LANGS = {
+      ru: {
+        nav: 'Русификация',
+        title: 'Русификация',
+        lead: 'Перевод каталога, русский поиск и проверка безопасности плагинов Plugin Market.',
+        sections: {
+          general: 'Общие',
+          translate: 'Перевод',
+          providers: 'Провайдеры',
+          search: 'Русский поиск',
+          security: 'Безопасность',
+          cache: 'Кэш и данные',
+          stats: 'Статистика',
+          about: 'О программе',
         },
-      }
-      return state.view
+        general: {
+          title: 'Общие',
+          lead: 'Что делает плагин и как он встроен в DSH.',
+          master: 'Русификация включена',
+          masterHint: 'Главный выключатель. Когда выключено, каталог остаётся на английском.',
+          locale: 'Включать русский язык DSH',
+          localeHint: 'Один раз переключает локаль интерфейса на русскую, если он открыт на английском.',
+          animations: 'Анимации',
+          animationsHint: 'Плавные появления и переходы. Выключите, если интерфейс тормозит.',
+          status: 'Состояние',
+          version: 'Версия',
+          dictionary: 'Словарь',
+          cacheFile: 'Кэш переводов',
+          settingsFile: 'Файл настроек',
+          integration: 'Интеграция',
+          integrationValue: 'Раздел внутри штатного окна настроек DSH',
+        },
+        translate: {
+          title: 'Перевод',
+          lead: 'Что переводить в каталоге и как обрабатывать результат.',
+          descriptions: 'Описания плагинов',
+          descriptionsHint: 'Основной текст карточек — то, что видно под названием.',
+          categories: 'Категории',
+          categoriesHint: 'Заголовки разделов рынка и фильтры.',
+          capabilities: 'Технические метки',
+          capabilitiesHint: 'Строки про доступ к файлам, сети и внешние API в карточке.',
+          names: 'Названия плагинов',
+          namesHint: 'Имена пакетов. Обычно лучше оставить оригинальными.',
+          autoTranslate: 'Переводить новые строки на лету',
+          autoTranslateHint: 'Неизвестные строки уходят в переводчик. Выключите, чтобы пользоваться только словарём.',
+          polish: 'Причёсывать текст',
+          polishHint: 'Тире, кавычки, термины. Меняет оформление, а не смысл.',
+          engine: 'Основной переводчик',
+          engineHint: 'Первый движок, к которому обращается плагин.',
+        },
+        providers: {
+          title: 'Провайдеры',
+          lead: 'Движки перевода, резервная цепочка и проверка соединения.',
+          chain: 'Резервная цепочка',
+          chainHint: 'Если основной движок не ответил, плагин пробует эти по очереди.',
+          addFallback: 'Добавить резервный',
+          up: 'Выше',
+          down: 'Ниже',
+          remove: 'Убрать',
+          test: 'Проверить',
+          testing: 'Проверяем…',
+          saved: 'Сохранено',
+          needsKey: 'Нужен ключ',
+          ready: 'Готов',
+          notReady: 'Не настроен',
+          save: 'Сохранить настройки провайдера',
+          keyWarning: 'Ключи хранятся в файле настроек профиля в открытом виде — как и остальные настройки DSH.',
+          justNow: 'только что',
+          testOk: 'отвечает',
+          testFail: 'не отвечает',
+        },
+        search: {
+          title: 'Русский поиск',
+          lead: 'Поиск плагинов по-русски: синонимы, категории и подсветка.',
+          enabled: 'Русскоязычный поиск',
+          enabledHint: 'Позволяет искать «генерация изображений» и находить плагины про image generation.',
+          synonyms: 'Искать по синонимам',
+          synonymsHint: 'Расширяет запрос связанными английскими словами.',
+          highlight: 'Подсвечивать совпадения',
+          highlightHint: 'Закрашивает найденные слова в результатах.',
+          placeholder: 'Например: генерация изображений, резервное копирование, голос',
+          empty: 'Ничего не нашлось. Попробуйте другой запрос или снимите фильтр категории.',
+          hint: 'Ищем по названию, описанию, категориям и заявленным возможностям.',
+          results: 'Результаты',
+          synonymsCount: 'Синонимов в словаре',
+          categoriesCount: 'Категорий',
+        },
+        security: {
+          title: 'Безопасность',
+          lead: 'Статический анализ метаданных и исходников плагина.',
+          enabled: 'Анализировать безопасность плагинов',
+          enabledHint: 'Проверяет скрипты установки, сеть, файлы и внешние API.',
+          badges: 'Показывать отметку риска в карточках',
+          badgesHint: '🟢 низкий / 🟡 внимание / 🔴 опасно / ⚪ нет данных.',
+          legend: 'Как читать уровни',
+          limit: 'Статический анализ не гарантирует безопасность: он видит только публичные метаданные и несколько файлов.',
+        },
+        cache: {
+          title: 'Кэш и данные',
+          lead: 'Сколько занимает кэш переводов и где лежат файлы.',
+          entries: 'Переводов в выученном кэше',
+          bundled: 'Строк в кураторском словаре',
+          size: 'Размер файла кэша',
+          clear: 'Очистить выученный кэш',
+          clearHint: 'Удаляет только переводы, выученные на лету. Кураторский словарь остаётся.',
+          cleared: 'Кэш очищен',
+          storage: 'Хранилище',
+          settingsFile: 'Настройки',
+          cacheFile: 'Кэш переводов',
+          profileDir: 'Профиль DSH',
+        },
+        stats: {
+          title: 'Статистика',
+          lead: 'Реальные счётчики работы переводчика с момента запуска DSH.',
+          requests: 'Запросов перевода',
+          hits: 'Успешных ответов',
+          failures: 'Ошибок',
+          byProvider: 'По провайдерам',
+          lastError: 'Последняя ошибка',
+          reset: 'Сбросить счётчики',
+          resetHint: 'Обнуляет статистику и чистит выученный кэш.',
+          empty: 'Пока нет данных — ещё не было ни одного перевода.',
+          uptime: 'Запущено',
+        },
+        about: {
+          title: 'О программе',
+          lead: 'Версия, обновления и история изменений.',
+          version: 'Версия',
+          repo: 'Исходный код',
+          license: 'Лицензия',
+          check: 'Проверить обновления',
+          checking: 'Проверяем…',
+          upToDate: 'Установлена последняя версия',
+          updateAvailable: 'Доступна версия',
+          releases: 'История обновлений',
+          noReleases: 'История пока пуста.',
+          author: 'Автор',
+          authorValue: 'Sonnet360',
+        },
+        saveError: 'Не удалось сохранить настройку',
+        loading: 'Загрузка…',
+        retry: 'Повторить',
+        failed: 'Не удалось загрузить данные с хоста',
+        close: 'Закрыть',
+      },
+      en: {
+        nav: 'Russification',
+        title: 'Russification',
+        lead: 'Catalog translation, Russian search and plugin security checks for Plugin Market.',
+        sections: {
+          general: 'General',
+          translate: 'Translation',
+          providers: 'Providers',
+          search: 'Russian search',
+          security: 'Security',
+          cache: 'Cache & data',
+          stats: 'Statistics',
+          about: 'About',
+        },
+        general: {
+          title: 'General',
+          lead: 'What the plugin does and how it plugs into DSH.',
+          master: 'Russification enabled',
+          masterHint: 'Master switch. When off, the catalog stays in English.',
+          locale: 'Switch DSH to Russian',
+          localeHint: 'Once switches the UI locale to Russian if it is open in English.',
+          animations: 'Animations',
+          animationsHint: 'Smooth transitions. Turn off if the UI feels slow.',
+          status: 'Status',
+          version: 'Version',
+          dictionary: 'Dictionary',
+          cacheFile: 'Translation cache',
+          settingsFile: 'Settings file',
+          integration: 'Integration',
+          integrationValue: 'Section inside the native DSH settings window',
+        },
+        translate: {
+          title: 'Translation',
+          lead: 'What to translate in the catalog and how to polish it.',
+          descriptions: 'Plugin descriptions',
+          descriptionsHint: 'Main card text shown under the name.',
+          categories: 'Categories',
+          categoriesHint: 'Market section titles and filters.',
+          capabilities: 'Capability lines',
+          capabilitiesHint: 'Files, network and external API notes in a card.',
+          names: 'Plugin names',
+          namesHint: 'Package identifiers. Usually better left untouched.',
+          autoTranslate: 'Translate new strings on the fly',
+          autoTranslateHint: 'Unknown strings are sent to a provider. Turn off to use the dictionary only.',
+          polish: 'Polish the output',
+          polishHint: 'Dashes, quotes, glossary. Changes formatting, not meaning.',
+          engine: 'Primary provider',
+          engineHint: 'The first engine the plugin calls.',
+        },
+        providers: {
+          title: 'Providers',
+          lead: 'Translation engines, fallback chain and connection test.',
+          chain: 'Fallback chain',
+          chainHint: 'Tried in order when the primary provider fails.',
+          addFallback: 'Add fallback',
+          up: 'Up',
+          down: 'Down',
+          remove: 'Remove',
+          test: 'Test',
+          testing: 'Testing…',
+          saved: 'Saved',
+          needsKey: 'Needs a key',
+          ready: 'Ready',
+          notReady: 'Not configured',
+          save: 'Save provider settings',
+          keyWarning: 'Keys are stored in the profile settings file in plain text, like the rest of DSH settings.',
+          justNow: 'just now',
+          testOk: 'responds',
+          testFail: 'does not respond',
+        },
+        search: {
+          title: 'Russian search',
+          lead: 'Search plugins in Russian: synonyms, categories and highlighting.',
+          enabled: 'Russian search',
+          enabledHint: 'Lets “image generation” find plugins about image generation.',
+          synonyms: 'Expand with synonyms',
+          synonymsHint: 'Adds related English terms to the query.',
+          highlight: 'Highlight matches',
+          highlightHint: 'Marks matched words in results.',
+          placeholder: 'e.g. image generation, backup, voice',
+          empty: 'Nothing found. Try another query or clear the category filter.',
+          hint: 'Searches names, descriptions, categories and declared capabilities.',
+          results: 'Results',
+          synonymsCount: 'Synonym groups',
+          categoriesCount: 'Categories',
+        },
+        security: {
+          title: 'Security',
+          lead: 'Static analysis of a plugin metadata and sources.',
+          enabled: 'Analyze plugin security',
+          enabledHint: 'Checks install scripts, network, files and external APIs.',
+          badges: 'Show risk badge on cards',
+          badgesHint: '🟢 low / 🟡 attention / 🔴 dangerous / ⚪ no data.',
+          legend: 'How to read levels',
+          limit: 'Static analysis is not a guarantee: it only sees public metadata and a few files.',
+        },
+        cache: {
+          title: 'Cache & data',
+          lead: 'How much the translation cache takes and where files live.',
+          entries: 'Learned translations',
+          bundled: 'Curated dictionary entries',
+          size: 'Cache file size',
+          clear: 'Clear learned cache',
+          clearHint: 'Only removes translations learned on the fly. The curated dictionary remains.',
+          cleared: 'Cache cleared',
+          storage: 'Storage',
+          settingsFile: 'Settings',
+          cacheFile: 'Translation cache',
+          profileDir: 'DSH profile',
+        },
+        stats: {
+          title: 'Statistics',
+          lead: 'Real translator counters since DSH started.',
+          requests: 'Translation requests',
+          hits: 'Successful responses',
+          failures: 'Failures',
+          byProvider: 'By provider',
+          lastError: 'Last error',
+          reset: 'Reset counters',
+          resetHint: 'Resets statistics and clears the learned cache.',
+          empty: 'No data yet — nothing has been translated so far.',
+          uptime: 'Started',
+        },
+        about: {
+          title: 'About',
+          lead: 'Version, updates and change history.',
+          version: 'Version',
+          repo: 'Source code',
+          license: 'License',
+          check: 'Check for updates',
+          checking: 'Checking…',
+          upToDate: 'The latest version is installed',
+          updateAvailable: 'Update available',
+          releases: 'Release history',
+          noReleases: 'No history yet.',
+          author: 'Author',
+          authorValue: 'Sonnet360',
+        },
+        saveError: 'Could not save the setting',
+        loading: 'Loading…',
+        retry: 'Retry',
+        failed: 'Could not load data from the host',
+        close: 'Close',
+      },
     }
 
-    /* ------------------------------------------------------------------ */
-    /* Модальное окно настроек                                            */
-    /* ------------------------------------------------------------------ */
-
-    const tabButtons = () => {
-      const items = [
-        { id: 'translate', emoji: '🌍', label: 'Перевод' },
-        { id: 'interface', emoji: '🎨', label: 'Интерфейс' },
-        { id: 'search', emoji: '🔎', label: 'Поиск' },
-        { id: 'security', emoji: '🛡️', label: 'Безопасность' },
-        { id: 'releases', emoji: '🚀', label: 'Релизы' },
-        { id: 'more', emoji: '⚙️', label: 'Дополнительно' },
+    const pickLang = () => {
+      const candidates = [
+        typeof navigator !== 'undefined' ? navigator.language : '',
+        typeof document !== 'undefined' ? document.documentElement.lang : '',
       ]
-      return items
-    }
-
-    const viewSettings = (initialTab = 'translate', options = {}) => {
-      let tab = initialTab
-      const content = el('div', { class: 'mr-content' })
-      const tabList = el('div', { class: 'mr-tabs', role: 'tablist', 'aria-label': 'Разделы настроек' })
-      const status = el('div', { class: 'mr-status', role: 'status' })
-      const footer = el('div', { class: 'mr-foot' },
-        status,
-        el('button', { class: 'mr-btn mr-btn--ghost', type: 'button', text: 'Закрыть', onclick: () => closeOverlay() }))
-
-      const render = async () => {
-        tabList.replaceChildren(...tabButtons().map((item) =>
-          el('button', {
-            class: 'mr-tab', type: 'button', role: 'tab', 'aria-selected': item.id === tab ? 'true' : 'false',
-            onclick: () => {
-              tab = item.id
-              render()
-            },
-          }, el('em', { text: item.emoji }), el('span', { text: item.label }))))
-        content.replaceChildren(el('div', { class: 'mr-empty' }, spinner(), ' Загрузка…'))
-        try {
-          const builder = {
-            translate: viewTranslateTab,
-            interface: viewInterfaceTab,
-            search: viewSearchTab,
-            security: viewSecurityTab,
-            releases: viewReleasesTab,
-            more: viewMoreTab,
-          }[tab]
-          const node = await builder(status)
-          content.replaceChildren(node)
-        } catch (error) {
-          content.replaceChildren(el('div', { class: 'mr-empty', text: `Не удалось загрузить раздел: ${String(error?.message ?? error)}` }))
-        }
-      }
-
-      const shell = el('div', { class: options.inline ? 'mr-shell mr-shell--inline' : 'mr-shell', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Русификация и поиск Plugin Market' },
-        el('div', { class: 'mr-head' },
-          el('div', { class: 'mr-logo' }, svgIcon(20)),
-          el('div', { class: 'mr-head-titles' },
-            el('div', { class: 'mr-head-title', text: 'Русификация и поиск' }),
-            el('div', { class: 'mr-head-sub', text: state.meta?.version ? `DSH Market RU v${state.meta.version} · данные в вашем профиле` : 'Русский интерфейс, поиск и проверки для Plugin Market' })),
-          el('span', { class: 'mr-chip', text: `v${state.meta?.version ?? '2.0.0'}` }),
-          el('button', { class: 'mr-iconbtn', type: 'button', 'aria-label': 'Закрыть', html: '&times;', onclick: () => closeOverlay() })),
-        el('div', { class: 'mr-body' }, tabList, content),
-        footer)
-
-      if (options.inline && options.host) {
-        // Встроенный режим: панель живёт внутри раздела «Настройки», без затемнения и без кнопок «Закрыть».
-        shell.querySelector('.mr-iconbtn')?.remove()
-        shell.querySelector('.mr-foot')?.remove()
-        options.host.replaceChildren(el('div', { class: 'mr-scope' }, shell))
-      } else {
-        const backdrop = el('div', { class: 'mr-backdrop', role: 'presentation' }, shell)
-        backdrop.addEventListener('mousedown', (event) => {
-          if (event.target === backdrop) closeOverlay()
-        })
-        showOverlay(backdrop)
-      }
-      viewSettings.setStatus = (text, kind) => {
-        status.textContent = text ?? ''
-        status.className = `mr-status${kind ? ` mr-status--${kind}` : ''}`
-      }
-      render()
-    }
-
-    const viewTranslateTab = async () => {
-      const wrap = el('div', {})
-      wrap.append(
-        el('h2', { text: 'Перевод' }),
-        el('p', { class: 'mr-lead', text: 'Основной переводчик, резервная цепочка и кэш. Настройки сохраняются сразу — переустанавливать плагин не нужно.' }),
-      )
-
-      const engineSelect = el('select', { class: 'mr-select' },
-        ...Object.entries(state.engines).map(([id, label]) => el('option', { value: id, text: label, selected: id === state.settings.engine })))
-      engineSelect.value = state.settings.engine in state.engines ? state.settings.engine : 'google'
-      engineSelect.addEventListener('change', async () => {
-        state.settings.engine = engineSelect.value
-        const fallbacks = (state.settings.fallbacks ?? []).filter((id) => id !== engineSelect.value)
-        await saveSettings({ engine: engineSelect.value, fallbacks })
-        toast(`Основной переводчик: ${state.engines[engineSelect.value] ?? engineSelect.value}`)
-        viewSettings.setStatus('Сохранено', 'ok')
-      })
-      wrap.append(el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Основной переводчик' }),
-        el('div', { class: 'mr-card-hint', text: 'С него начинается любая попытка перевода.' }),
-        field('Переводчик', engineSelect)))
-
-      wrap.append(switchRow(state.labels.autoTranslate ?? 'Переводить новые строки на лету', state.hints.autoTranslate, 'autoTranslate'))
-      wrap.append(switchRow(state.labels.polish ?? 'Причёсывать текст', state.hints.polish, 'polish'))
-
-      // Резервная цепочка
-      const chainCard = el('div', { class: 'mr-card' })
-      const chainBox = el('div', {})
-      chainCard.append(
-        el('div', { class: 'mr-card-title', text: 'Резервные переводчики' }),
-        el('div', { class: 'mr-card-hint', text: state.hints.fallbacks ?? 'Если основной не ответил, перевод идёт по этому списку сверху вниз.' }),
-        chainBox,
-      )
-      const renderChain = () => {
-        chainBox.replaceChildren()
-        const fallbacks = (state.settings.fallbacks ?? []).filter((id) => id !== state.settings.engine)
-        if (!fallbacks.length) chainBox.append(el('div', { class: 'mr-empty', style: { padding: '14px 0' }, text: 'Резервных переводчиков нет — при ошибке основного перевод просто не выполнится.' }))
-        fallbacks.forEach((id, position) => {
-          const row = el('div', { class: 'mr-row' },
-            el('div', { class: 'mr-row-main' },
-              el('div', { class: 'mr-row-name', text: `${position + 1}. ${state.engines[id] ?? id}` }),
-              el('div', { class: 'mr-row-hint', text: state.providers[id]?.note ?? '' })),
-            el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: '↑', title: 'Выше', onclick: async () => {
-              const list = [...fallbacks]
-              if (position === 0) return
-              ;[list[position - 1], list[position]] = [list[position], list[position - 1]]
-              state.settings.fallbacks = list
-              await saveSettings({ fallbacks: list })
-              renderChain()
-            } }),
-            el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: '↓', title: 'Ниже', onclick: async () => {
-              const list = [...fallbacks]
-              if (position === list.length - 1) return
-              ;[list[position + 1], list[position]] = [list[position], list[position + 1]]
-              state.settings.fallbacks = list
-              await saveSettings({ fallbacks: list })
-              renderChain()
-            } }),
-            el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: '✕', title: 'Убрать из резерва', onclick: async () => {
-              const list = fallbacks.filter((item) => item !== id)
-              state.settings.fallbacks = list
-              await saveSettings({ fallbacks: list })
-              renderChain()
-            } }))
-          chainBox.append(row)
-        })
-        const available = Object.keys(state.engines).filter((id) => id !== state.settings.engine && !fallbacks.includes(id))
-        if (available.length) {
-          const add = el('select', { class: 'mr-select', style: { maxWidth: '100%' } }, el('option', { value: '', text: '+ Добавить резервный переводчик' }),
-            ...available.map((id) => el('option', { value: id, text: state.engines[id] })))
-          add.addEventListener('change', async () => {
-            if (!add.value) return
-            const list = [...(state.settings.fallbacks ?? []), add.value].slice(0, 6)
-            state.settings.fallbacks = list
-            await saveSettings({ fallbacks: list })
-            renderChain()
-          })
-          chainBox.append(el('div', { style: { marginTop: '10px' } }, add))
-        }
-      }
-      renderChain()
-      wrap.append(chainCard)
-
-      // Настройка провайдеров
-      const providersCard = el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Подключение переводчиков' }),
-        el('div', { class: 'mr-card-hint', text: 'Ключи хранятся только в файле профиля на твоём компьютере. Проверка ходит в сервис с реальным коротким запросом.' }))
-      const providerBox = el('div', {})
-      providersCard.append(providerBox)
-
-      for (const [id, meta] of Object.entries(state.providers)) {
-        const card = el('div', { class: 'mr-card', style: { marginTop: '12px', background: 'var(--mr-card-soft)' } })
-        const ready = state.ready?.[id]
-        card.append(el('div', { class: 'mr-card-title' }, el('span', { text: meta.short ?? meta.label ?? id }), ready ? badge('ok', 'готов') : badge('muted', 'не настроен')))
-        card.append(el('div', { class: 'mr-card-hint', text: meta.note ?? '' }))
-        for (const item of meta.fields ?? []) {
-          const input = el('input', { class: 'mr-input', type: item.type === 'password' ? 'password' : 'text', placeholder: item.placeholder ?? '', value: state.settings.providers?.[id]?.[item.key] ?? '' })
-          input.addEventListener('input', () => {
-            state.settings.providers = state.settings.providers ?? {}
-            state.settings.providers[id] = { ...(state.settings.providers[id] ?? {}), [item.key]: input.value }
-          })
-          input.addEventListener('change', async () => {
-            const { ok, body } = await postJson(API.settings, { providers: state.settings.providers })
-            if (ok && body) {
-              state.settings = { ...state.settings, ...body.settings }
-              state.ready = body.ready ?? state.ready
-            }
-          })
-          card.append(field(item.label, input))
-        }
-        const testRow = el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginTop: '8px' } })
-        const result = el('span', { class: 'mr-card-hint' })
-        const testButton = el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: 'Проверить сервис' })
-        testButton.addEventListener('click', async () => {
-          testButton.disabled = true
-          result.replaceChildren(spinner(), ' Проверяю…')
-          const { ok, body } = await postJson(API.engineTest, { id, config: state.settings.providers?.[id] ?? {} }).catch(() => ({ ok: false }))
-          result.textContent = ok ? (body?.ok ? `Работает (${body.ms ?? '?'} мс): «${body.sample ?? ''}»` : `Не работает: ${body?.error ?? 'ошибка'}`) : 'Не удалось проверить'
-          testButton.disabled = false
-        })
-        testRow.append(testButton, result)
-        card.append(testRow)
-        providerBox.append(card)
-      }
-      wrap.append(providersCard)
-
-      // Кэш
-      const statsLine = el('div', { class: 'mr-card-hint' })
-      const cacheCard = el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Кэш переводов' }),
-        statsLine)
-      const reset = el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: 'Очистить кэш' })
-      reset.addEventListener('click', async () => {
-        reset.disabled = true
-        await clearCache()
-        reset.disabled = false
-        await refreshStats()
-      })
-      cacheCard.append(el('div', { style: { marginTop: '10px' } }, reset))
-      const refreshStats = async () => {
-        const { ok, body } = await request(API.stats).catch(() => ({ ok: false }))
-        statsLine.textContent = ok && body
-          ? `Заранее переведено: ${fmtNumber(body.bundled)} строк, выучено на лету: ${fmtNumber(body.learned)}. Запросов: ${fmtNumber(body.requests)}, из кэша: ${fmtNumber(body.hits)}.`
-          : 'Статистика недоступна.'
-      }
-      await refreshStats()
-      wrap.append(cacheCard)
-      return wrap
-    }
-
-    const viewInterfaceTab = async () => {
-      const wrap = el('div', {})
-      wrap.append(
-        el('h2', { text: 'Интерфейс' }),
-        el('p', { class: 'mr-lead', text: 'Что именно переводить в карточках и подписях Plugin Market. Имена пакетов по умолчанию остаются оригинальными.' }),
-      )
-      const card = el('div', { class: 'mr-card' })
-      for (const key of ['descriptions', 'categories', 'capabilities', 'names']) {
-        card.append(switchRow(state.labels[key] ?? key, state.hints[key], key))
-      }
-      wrap.append(card)
-
-      const autoCard = el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Язык интерфейса' }))
-      const autoChecked = state.settings.autoLocale !== false
-      autoCard.append(el('div', { class: 'mr-row' },
-        el('div', { class: 'mr-row-main' },
-          el('div', { class: 'mr-row-name', text: 'Включить русский язык DSH' }),
-          el('div', { class: 'mr-row-hint', text: 'Если интерфейс на английском, плагин один раз попробует переключить locale на ru. Работает только там, где DSH поддерживает русскую локаль.' })),
-        toggle(autoChecked, async (next) => {
-          state.settings.autoLocale = next
-          await saveSettings({ autoLocale: next })
-          if (next) applyAutoLocale(true)
-        }, 'Русский язык DSH')))
-      wrap.append(autoCard)
-      wrap.append(switchRow('Анимации интерфейса', 'Плавные появления панелей и карточек. Выключите, если интерфейс тормозит.', 'animations'))
-      return wrap
-    }
-
-    const viewSearchTab = async () => {
-      const wrap = el('div', {})
-      wrap.append(
-        el('h2', { text: 'Поиск' }),
-        el('p', { class: 'mr-lead', text: 'Русские запросы находят плагины по английским описаниям: «генерация изображений» → image generation, text-to-image, AI image generator.' }),
-      )
-      const card = el('div', { class: 'mr-card' },
-        switchRow(state.labels.searchRu ?? 'Русскоязычный поиск', state.hints.searchRu, 'searchRu'),
-        switchRow(state.labels.searchSynonyms ?? 'Искать по синонимам', state.hints.searchSynonyms, 'searchSynonyms'),
-        switchRow(state.labels.searchHighlight ?? 'Подсвечивать совпадения', state.hints.searchHighlight, 'searchHighlight'))
-      wrap.append(card)
-
-      const info = el('div', { class: 'mr-card' })
-      const stats = await request(API.stats).catch(() => ({ ok: false }))
-      const synonyms = await loadSynonyms().catch(() => null)
-      info.append(
-        el('div', { class: 'mr-card-title', text: 'Словари' }),
-        el('div', { class: 'mr-card-hint', text: `Групп синонимов: ${synonyms?.groups?.length ?? 0}. Поисковых категорий: ${synonyms?.categories?.length ?? 0}. Переведённых строк: ${fmtNumber(stats.body?.bundled ?? 0)} (пакет) + ${fmtNumber(stats.body?.learned ?? 0)} (выучено).` }),
-        el('div', { class: 'mr-card-hint', text: 'Поиск считается прямо в браузере по кэшу каталога, без обращения к внешним моделям.' }),
-        el('div', { style: { marginTop: '10px' } },
-          el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: 'Открыть поиск по-русски', onclick: () => { closeOverlay(); openSearch() } })))
-      wrap.append(info)
-      return wrap
-    }
-
-    const viewSecurityTab = async () => {
-      const wrap = el('div', {})
-      wrap.append(
-        el('h2', { text: 'Безопасность' }),
-        el('p', { class: 'mr-lead', text: 'Статический разбор метаданных и исходников: скрипты, процессы, сеть, файлы, ключи. Это помощник для решения, а не заключение об отсутствии угроз.' }),
-      )
-      const card = el('div', { class: 'mr-card' },
-        switchRow(state.labels.security ?? 'Анализировать безопасность плагинов', state.hints.security, 'security'),
-        switchRow(state.labels.securityBadges ?? 'Показывать отметку риска в результатах поиска', state.hints.securityBadges, 'securityBadges'))
-      wrap.append(card)
-
-      const legend = el('div', { class: 'mr-card' }, el('div', { class: 'mr-card-title', text: 'Уровни предупреждений' }))
-      for (const [id, level] of Object.entries(state.levels)) {
-        legend.append(el('div', { class: 'mr-row' },
-          el('div', { class: 'mr-row-main' },
-            el('div', { class: 'mr-row-name', text: `${level.emoji ?? ''} ${level.label ?? id}` }),
-            el('div', { class: 'mr-row-hint', text: level.hint ?? '' }))))
-      }
-      wrap.append(legend)
-
-      wrap.append(el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Ограничения проверки' }),
-        el('ul', { style: { margin: '8px 0 0', paddingLeft: '18px', color: '#4E4A40' } },
-          el('li', { text: 'Проверяются метаданные реестра и несколько файлов с GitHub, а не весь код.' }),
-          el('li', { text: 'Отсутствие предупреждений не гарантирует безопасность: опасный код может быть в зависимостях.' }),
-          el('li', { text: 'Если исходники недоступны, уровень будет «недостаточно данных», а не «безопасно».' }))))
-      return wrap
-    }
-
-    const viewReleasesTab = async () => {
-      const wrap = el('div', {})
-      wrap.append(el('h2', { text: 'Релизы' }), el('p', { class: 'mr-lead', text: 'Что менялось в плагине — из файла CHANGELOG.md этой же версии.' }))
-      if (!state.releases) {
-        const { ok, body } = await request(API.releases).catch(() => ({ ok: false }))
-        if (ok && body) state.releases = body
-      }
-      const releases = state.releases?.releases ?? []
-      if (!releases.length) {
-        wrap.append(el('div', { class: 'mr-empty', text: 'История изменений недоступна: CHANGELOG.md не найден в установленном бандле.' }))
-        return wrap
-      }
-      releases.forEach((release, index) => {
-        const card = el('div', { class: 'mr-card mr-rel' })
-        card.append(el('div', { class: 'mr-rel-head' },
-          el('span', { class: 'mr-rel-ver', text: `v${release.version}` }),
-          release.date ? el('span', { class: 'mr-rel-date', text: release.date }) : null,
-          index === 0 ? badge('ok', 'установлено') : null))
-        for (const section of release.sections ?? []) {
-          if (!section.items?.length) continue
-          const block = el('div', { class: 'mr-rel-sec' },
-            el('div', { class: 'mr-rel-sec-title', text: `${section.emoji ?? ''} ${section.label ?? section.kind ?? ''}` }),
-            el('ul', {}, ...section.items.map((item) => el('li', { text: item }))))
-          card.append(block)
-        }
-        wrap.append(card)
-      })
-      return wrap
-    }
-
-    const viewMoreTab = async () => {
-      const wrap = el('div', {})
-      wrap.append(el('h2', { text: 'Дополнительно' }), el('p', { class: 'mr-lead', text: 'Статистика, проверка обновлений и сброс настроек.' }))
-
-      const statsCard = el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Статистика' }),
-        el('div', { class: 'mr-card-hint', id: 'mr-stats-line', text: 'Считаю…' }))
-      wrap.append(statsCard)
-
-      const updateCard = el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Обновления' }),
-        el('div', { class: 'mr-card-hint', id: 'mr-update-line', text: 'Проверяю последнюю версию…' }))
-      const checkButton = el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: 'Проверить ещё раз' })
-      checkButton.addEventListener('click', () => { state.releases = null; runUpdateCheck(true) })
-      updateCard.append(el('div', { style: { marginTop: '10px' } }, checkButton))
-      wrap.append(updateCard)
-
-      const resetCard = el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Сброс' }),
-        el('div', { class: 'mr-card-hint', text: 'Вернуть все настройки к значениям по умолчанию. Кэш переводов при этом не удаляется.' }))
-      const reset = el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: 'Сбросить настройки' })
-      reset.addEventListener('click', async () => {
-        if (!window.confirm('Вернуть настройки русификации к значениям по умолчанию?')) return
-        const ok = await saveSettings({ reset: true })
-        if (ok) {
-          state.settings = { ...FALLBACK_SETTINGS }
-          toast('Настройки сброшены')
-          viewSettings.setStatus('Сброшено', 'ok')
-        } else toast('Не удалось сбросить настройки', true)
-      })
-      resetCard.append(el('div', { style: { marginTop: '10px' } }, reset))
-      wrap.append(resetCard)
-
-      wrap.append(el('div', { class: 'mr-card' },
-        el('div', { class: 'mr-card-title', text: 'Ссылки' }),
-        el('div', { class: 'mr-card-hint' }, 'Репозиторий: ', el('a', { href: 'https://github.com/Sonnet360/dsh-market-ru', target: '_blank', rel: 'noreferrer noopener', text: 'github.com/Sonnet360/dsh-market-ru', style: { color: 'var(--mr-accent-ink)' } })),
-        el('div', { class: 'mr-card-hint', style: { marginTop: '4px' } }, 'Ошибки и идеи: ', el('a', { href: 'https://github.com/Sonnet360/dsh-market-ru/issues', target: '_blank', rel: 'noreferrer noopener', text: 'issues', style: { color: 'var(--mr-accent-ink)' } }))))
-
-      // Асинхронное наполнение
-      request(API.stats).then(({ ok, body }) => {
-        const line = wrap.querySelector('#mr-stats-line')
-        if (!line) return
-        line.textContent = ok && body
-          ? `Словарь: ${fmtNumber(body.bundled)} строк в пакете, ${fmtNumber(body.learned)} выучено. Запросов перевода: ${fmtNumber(body.requests)}, попаданий в кэш: ${fmtNumber(body.hits)}, ошибок: ${fmtNumber(body.failures)}. Основной переводчик: ${state.engines[body.engine] ?? body.engine}.`
-          : 'Статистика недоступна.'
-      }).catch(() => {})
-      runUpdateCheck()
-      return wrap
-    }
-
-    const runUpdateCheck = async () => {
-      const { ok, body } = await request(API.update).catch(() => ({ ok: false }))
-      const line = document.querySelector('#mr-update-line')
-      if (!line) return
-      if (!ok || !body) {
-        line.textContent = 'Не удалось проверить обновления — GitHub недоступен.'
-        return
-      }
-      if (body.updateAvailable) {
-        line.replaceChildren(`Доступна новая версия ${body.latest?.tag ?? ''} (у тебя v${body.current}). `,
-          el('a', { href: body.latest?.url ?? 'https://github.com/Sonnet360/dsh-market-ru/releases', target: '_blank', rel: 'noreferrer noopener', text: 'Открыть релиз', style: { color: 'var(--mr-accent-ink)' } }))
-      } else if (body.latest?.tag) {
-        line.textContent = `Установлена последняя версия v${body.current}.`
-      } else {
-        line.textContent = `Установлена v${body.current}; релизы на GitHub не найдены.`
-      }
-    }
-
-    /* ------------------------------------------------------------------ */
-    /* Панель поиска                                                      */
-    /* ------------------------------------------------------------------ */
-
-    const riskBadge = (doc) => {
-      if (!state.settings.securityBadges) return null
-      const report = state.security.get(doc.rawName)
-      if (!report) return null
-      const kind = report.level === 'dangerous' ? 'bad' : report.level === 'attention' ? 'warn' : report.level === 'unknown' ? 'muted' : 'ok'
-      return el('span', { class: `mr-badge mr-badge--${kind}`, title: report.label ?? '', text: `${report.emoji ?? ''} ${report.label ?? ''}` })
-    }
-
-    const fillChips = (box, runSearch) => {
-      box.replaceChildren()
-      const categories = state.synonyms?.categories ?? []
-      const chosen = new Set(state.prefs.cats ?? [])
-      for (const category of categories) {
-        const chip = el('button', { class: 'mr-chipbtn', type: 'button', 'aria-pressed': chosen.has(category.id) ? 'true' : 'false', text: `${category.emoji ?? ''} ${category.label}` })
-        chip.addEventListener('click', () => {
-          if (chosen.has(category.id)) chosen.delete(category.id)
-          else chosen.add(category.id)
-          chip.setAttribute('aria-pressed', chosen.has(category.id) ? 'true' : 'false')
-          state.prefs.cats = [...chosen]
-          savePrefs()
-          runSearch()
-        })
-        box.append(chip)
-      }
-      if (chosen.size) {
-        const reset = el('button', { class: 'mr-chipbtn', type: 'button', text: '✕ Сбросить фильтры' })
-        reset.addEventListener('click', () => {
-          state.prefs.cats = []
-          savePrefs()
-          fillChips(box, runSearch)
-          runSearch()
-        })
-        box.append(reset)
-      }
-      return box
-    }
-
-    const openSearch = async () => {
-      const panel = el('div', { class: 'mr-panel mr-scope', role: 'dialog', 'aria-label': 'Русский поиск по плагинам' })
-      const results = el('div', { class: 'mr-results', role: 'region', 'aria-label': 'Результаты поиска' })
-      const input = el('input', { class: 'mr-search', type: 'search', placeholder: 'Например: генерация изображений, голосовой ввод, резервные копии', value: state.prefs.query ?? '' })
-      const sortSelect = el('select', { class: 'mr-select', style: { width: 'auto', padding: '6px 8px' } },
-        el('option', { value: 'relevance', text: 'По релевантности', selected: state.prefs.sort === 'relevance' }),
-        el('option', { value: 'stars', text: 'По звёздам', selected: state.prefs.sort === 'stars' }))
-      sortSelect.addEventListener('change', () => {
-        state.prefs.sort = sortSelect.value
-        savePrefs()
-        runSearch()
-      })
-
-      let running = 0
-      const runSearch = async () => {
-        const query = input.value
-        state.prefs.query = query
-        savePrefs()
-        const id = ++running
-        results.replaceChildren(el('div', { class: 'mr-empty' }, spinner(), ' Ищу…'))
-        try {
-          if (!state.plugins?.length) await ensureRegistry()
-          await ensureInstalled()
-          const found = await search(query, state.prefs.cats ?? [], state.prefs.sort)
-          if (id !== running) return
-          results.replaceChildren(...(found.length ? found.map(renderResult) : [el('div', { class: 'mr-empty', text: query ? `По запросу «${query}» ничего не найдено. Попробуй короче или сбрось фильтры.` : 'Плагины ещё не загружены — открой страницу Plugin Market один раз.' })]))
-        } catch (error) {
-          if (id === running) results.replaceChildren(el('div', { class: 'mr-empty', text: `Ошибка поиска: ${String(error?.message ?? error)}` }))
-        }
-      }
-
-      const renderResult = ({ doc, matchedTerms }) => {
-        const card = el('div', { class: 'mr-result' })
-        const installed = state.installed?.has(doc.rawName)
-        card.append(el('div', { class: 'mr-result-head' },
-          el('div', { class: 'mr-result-name', text: doc.rawName }),
-          el('span', { class: 'mr-result-owner', text: doc.owner ? `@${doc.owner}` : '' }),
-          installed ? badge('ok', 'установлен') : null,
-          riskBadge(doc)))
-        const desc = el('div', { class: 'mr-result-desc' })
-        const text = doc.ruDesc || 'Описание недоступно'
-        if (state.settings.searchHighlight && matchedTerms?.length) desc.append(highlight(text, matchedTerms))
-        else desc.textContent = text
-        card.append(desc)
-        card.append(el('div', { class: 'mr-result-meta' },
-          el('span', { text: `⭐ ${fmtNumber(doc.stars)}` }),
-          el('span', { text: `⬇ ${fmtNumber(doc.downloads)}` }),
-          doc.version ? el('span', { text: `v${doc.version}` }) : null,
-          ...doc.cats.map((category) => el('span', { class: 'mr-pill', text: `${category.emoji ?? ''} ${category.label}` }))))
-        const actions = el('div', { class: 'mr-result-actions' })
-        if (doc.url) {
-          const install = el('button', { class: 'mr-btn mr-btn--primary mr-btn--sm', type: 'button', text: installed ? 'Уже установлен' : 'Установить' })
-          if (installed) install.disabled = true
-          install.addEventListener('click', async () => {
-            install.disabled = true
-            install.replaceChildren(spinner(), ' Устанавливаю…')
-            const { ok, body, status } = await postJson('/dsh-market/install', { url: doc.url }).catch(() => ({ ok: false }))
-            if (ok || status === 202) {
-              state.installed = state.installed ?? new Set()
-              state.installed.add(doc.rawName)
-              install.textContent = 'Установлен'
-              toast(`Устанавливается ${doc.rawName} — прогресс виден в Plugin Market`)
-            } else {
-              install.disabled = false
-              install.textContent = 'Установить'
-              toast(body?.error ? `Не удалось: ${body.error}` : 'Не удалось запустить установку', true)
-            }
-          })
-          actions.append(install)
-        }
-        if (state.settings.security) {
-          const check = el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: 'Проверить безопасность' })
-          const report = el('div', {})
-          check.addEventListener('click', async () => {
-            check.disabled = true
-            check.replaceChildren(spinner(), ' Проверяю…')
-            const { ok, body } = await postJson(API.security, { plugin: doc.plugin }).catch(() => ({ ok: false }))
-            check.disabled = false
-            check.textContent = 'Обновить проверку'
-            if (ok && body) {
-              state.security.set(doc.rawName, body)
-              report.replaceChildren(renderSecurity(body))
-            } else report.replaceChildren(el('div', { class: 'mr-sec', text: 'Не удалось проверить: сервер не ответил.' }))
-          })
-          actions.append(check)
-          card.append(report)
-        }
-        const history = el('button', { class: 'mr-btn mr-btn--sm', type: 'button', text: 'История версий' })
-        history.addEventListener('click', () => openChangelog(doc, card))
-        actions.append(history)
-        card.append(actions)
-        return card
-      }
-
-      input.addEventListener('input', () => {
-        clearTimeout(input._timer)
-        input._timer = setTimeout(runSearch, 220)
-      })
-
-      const chipsHost = el('div', { class: 'mr-chips', role: 'group', 'aria-label': 'Категории плагинов' })
-      panel.append(
-        el('div', { class: 'mr-panel-head' },
-          el('div', { class: 'mr-search-row' },
-            el('div', { class: 'mr-search-wrap' }, svgIcon(16), input),
-            el('button', { class: 'mr-iconbtn', type: 'button', 'aria-label': 'Закрыть поиск', html: '&times;', onclick: () => closePanel() })),
-          el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' } },
-            el('span', { class: 'mr-card-hint', text: 'По-русски и по-английски · без внешних моделей' }),
-            el('span', { style: { flex: '1' } }),
-            sortSelect)),
-        chipsHost,
-        results)
-
-      const closePanel = () => {
-        panel.remove()
-        window.removeEventListener('keydown', onKey)
-      }
-      const onKey = (event) => {
-        if (event.key === 'Escape') closePanel()
-      }
-      window.addEventListener('keydown', onKey)
-      document.body.appendChild(panel)
-      input.focus()
-      await loadSynonyms().catch(() => {})
-      fillChips(chipsHost, runSearch)
-      runSearch()
-      return panel
-    }
-
-    const renderSecurity = (report) => {
-      const kind = report.level === 'dangerous' ? 'bad' : report.level === 'attention' ? 'warn' : report.level === 'unknown' ? 'muted' : 'ok'
-      const box = el('div', { class: 'mr-sec' })
-      box.append(el('h4', {}, el('span', { text: `${report.emoji ?? ''} ${report.label ?? report.level}` }), badge(kind, report.level === 'low' ? 'нет явных признаков' : 'см. детали')))
-      if (report.findings?.length) {
-        box.append(el('ul', {}, ...report.findings.map((finding) =>
-          el('li', {}, el('strong', { text: `${finding.title}: ` }), el('span', { text: finding.details }), finding.evidence ? el('span', { class: 'mr-fact', text: ` — ${String(finding.evidence).slice(0, 90)}` }) : null))))
-      } else {
-        box.append(el('div', { class: 'mr-fact', text: 'Предупреждений не найдено.' }))
-      }
-      if (report.limitations?.length) {
-        box.append(el('div', { class: 'mr-fact', style: { marginTop: '8px' } }, 'Ограничения:'), el('ul', {}, ...report.limitations.map((line) => el('li', { class: 'mr-fact', text: line }))))
-      }
-      return box
-    }
-
-    const openChangelog = async (doc, targetCard) => {
-      const modal = el('div', { class: 'mr-card', style: { marginTop: '8px' } }, el('div', { class: 'mr-empty' }, spinner(), ' Читаю CHANGELOG…'))
-      const host = el('div', {})
-      host.append(modal)
-      const wrapper = el('div', { class: 'mr-result', style: { borderTop: '1px solid var(--mr-line)', marginTop: '6px' } }, host)
-      ;(targetCard ?? document.querySelector('.mr-results'))?.append(wrapper)
-
-      const cached = state.changelog.get(doc.rawName)
-      const { ok, body } = cached ? { ok: true, body: cached } : await postJson(API.changelog, { url: doc.url || doc.page }).catch(() => ({ ok: false }))
-      if (ok && body) state.changelog.set(doc.rawName, body)
-      if (!ok || !body) {
-        host.replaceChildren(el('div', { class: 'mr-sec', text: 'История недоступна: сервер не ответил.' }))
-        return
-      }
-      if (!body.available) {
-        host.replaceChildren(el('div', { class: 'mr-sec', text: body.reason === 'no-github-repo' ? 'У плагина нет GitHub-репозитория — историю версий взять неоткуда.' : 'CHANGELOG.md в репозитории не найден или пуст.' }))
-        return
-      }
-      host.replaceChildren(...body.releases.map((release) => {
-        const card = el('div', { class: 'mr-sec mr-rel' })
-        card.append(el('div', { class: 'mr-rel-head' }, el('span', { class: 'mr-rel-ver', text: `v${release.version}` }), release.date ? el('span', { class: 'mr-rel-date', text: release.date }) : null))
-        for (const section of release.sections ?? []) {
-          if (!section.items?.length) continue
-          card.append(el('div', { class: 'mr-rel-sec' },
-            el('div', { class: 'mr-rel-sec-title', text: `${section.emoji ?? ''} ${section.label ?? ''}` }),
-            el('ul', {}, ...section.items.slice(0, 12).map((item) => el('li', { text: item })))))
-        }
-        return card
-      }))
-    }
-
-    /* ------------------------------------------------------------------ */
-    /* Кнопки и монтирование                                              */
-    /* ------------------------------------------------------------------ */
-
-    const applyAutoLocale = (force = false) => {
-      // ВАЖНО: обращение к ctx.locale без объявленного inject бросает
-      // "cannot get property locale without inject" прямо в getter'е контекста,
-      // поэтому читаем сервис только внутри try и считаем недоступность нормой.
       try {
-        const locale = ctxRef.ctx?.locale
-        if (!locale || typeof locale.setLocale !== 'function') return false
-        if (!force && window.localStorage.getItem(AUTO_LOCALE_KEY)) return false
-        if (state.settings.autoLocale === false) return false
-        const snapshot = typeof locale.getSnapshot === 'function' ? locale.getSnapshot() : typeof locale.getLocale === 'function' ? locale.getLocale() : null
-        const active = typeof snapshot === 'string' ? snapshot : snapshot?.locale ?? snapshot?.active ?? null
-        if (active === 'ru') return false
-        if (!force && active !== 'en') return false
-        locale.setLocale('ru')
-        window.localStorage.setItem(AUTO_LOCALE_KEY, 'done')
-        return true
-      } catch (error) {
-        console.warn('[market-ru] locale service unavailable:', error?.message ?? error)
-        return false
+        const stored = window.localStorage.getItem('dsh-market-ru:lang')
+        if (stored) candidates.unshift(stored)
+      } catch {
+        /* приватный режим */
       }
+      return candidates.some((value) => String(value ?? '').toLowerCase().startsWith('ru')) ? 'ru' : 'en'
     }
 
-    const marketButton = () => {
-      const labelled = [...document.querySelectorAll('nav button, nav a[role="button"], nav a, nav [role="button"]')]
-      const inNav = labelled.find((button) => /плагин|plugin|插件/i.test(button.textContent ?? ''))
-      if (inNav) return inNav
-      // Сайдбар в разных сборках бывает <nav>, <aside> или обычным div без ролей,
-      // а строки навигации — не всегда <button>/<a>: бывает div[tabindex] или li.
-      // Поэтому ищем листовой элемент с коротким текстом «Плагины» в левой колонке.
-      const all = [...document.querySelectorAll('a, button, li, div, span, [role="button"], [role="link"], [tabindex]')]
-      const visible = (node) => {
-        const rect = node.getBoundingClientRect()
-        return rect.width > 0 && rect.height > 0 && rect.left < 420 && rect.top >= 0
-      }
-      const leafLabel = all.find((node) => {
-        const text = (node.textContent ?? '').trim()
-        if (!/^(плагины|plugin market|плагин|plugins|插件)$/i.test(text)) return false
-        if (node.querySelectorAll('*').length > 4) return false
-        return visible(node)
+    let activeLang = pickLang()
+    const T = () => LANGS[activeLang] ?? LANGS.ru
+
+    /* --- базовые элементы ---------------------------------------------- */
+
+    const Icon = ({ path, size = 16 }) =>
+      h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+      }, h('path', { d: path }))
+
+    const ICONS = {
+      general: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm7.4-3.2c0-.5-.06-1-.17-1.47l1.7-1.32-1.9-3.3-2.02.81a7.9 7.9 0 0 0-2.56-1.5L14.1 3h-4.2l-.35 2.22a7.9 7.9 0 0 0-2.56 1.5L4.97 5.9 3.07 9.2l1.7 1.32a7.4 7.4 0 0 0 0 2.94l-1.7 1.32 1.9 3.3 2.02-.81a7.9 7.9 0 0 0 2.56 1.5l.35 2.22h4.2l.35-2.22a7.9 7.9 0 0 0 2.56-1.5l2.02.81 1.9-3.3-1.7-1.32c.11-.47.17-.97.17-1.47Z',
+      translate: 'M4 5h9M8.5 5c0 6-2 9-4.5 11M6.5 10.5c1.5 2.6 3.4 4.3 5.5 5.2M13 20l4-10 4 10M14.6 16.4h4.8',
+      providers: 'M12 3v6m0 6v6M5.6 7.6l4.2 4.2m4.4 4.4 4.2 4.2M3 12h6m6 0h6M7.6 18.4l4.2-4.2m4.4-4.4 4.2-4.2',
+      search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5.5-2.5L21 21',
+      security: 'M12 3 5 6v6c0 4.3 3 7.4 7 9 4-1.6 7-4.7 7-9V6l-7-3Z',
+      cache: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6',
+      stats: 'M4 20V10m5 10V4m5 16v-7m5 7V8',
+      about: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13h.01M11 12h1v5h1',
+    }
+
+    const Switch = ({ checked, onChange, label, disabled }) =>
+      h('button', {
+        type: 'button',
+        role: 'switch',
+        className: 'mr-switch',
+        'aria-checked': checked ? 'true' : 'false',
+        'aria-label': label,
+        disabled: disabled || false,
+        onClick: () => onChange(!checked),
       })
-      if (leafLabel) {
-        // Поднимаемся до строки навигации: обычно это ближайший родитель с классом
-        // row/item/entry, иначе — сам родитель найденного узла.
-        return leafLabel.closest('[class*="row"], [class*="item"], [class*="entry"]') ?? leafLabel.parentElement ?? leafLabel
+
+    const Row = ({ name, hint, children, last }) => h('div', { className: `mr-row${last ? ' mr-row--last' : ''}` },
+      h('div', { className: 'mr-row-main' },
+        h('div', { className: 'mr-row-name' }, name),
+        hint ? h('div', { className: 'mr-row-hint' }, hint) : null),
+      children)
+
+    const Card = ({ title, sub, children }) => h('section', { className: 'mr-card' },
+      title ? h('div', { className: 'mr-card-title' }, title) : null,
+      sub ? h('div', { className: 'mr-card-sub' }, sub) : null,
+      children)
+
+    const Field = ({ label, hint, children }) => h('label', { className: 'mr-field' },
+      h('span', null, label),
+      children,
+      hint ? h('span', { className: 'mr-hint' }, hint) : null)
+
+    const TextInput = ({ value, onChange, type = 'text', placeholder, ...rest }) =>
+      h('input', {
+        className: 'mr-input',
+        type,
+        value: value ?? '',
+        placeholder: placeholder ?? '',
+        spellCheck: false,
+        onChange: (event) => onChange(event.target.value),
+        ...rest,
+      })
+
+    const Button = ({ children, onClick, kind, disabled, small, type = 'button' }) =>
+      h('button', {
+        type,
+        className: `mr-btn${kind ? ` mr-btn--${kind}` : ''}${small ? ' mr-btn--sm' : ''}`,
+        onClick,
+        disabled: disabled || false,
+      }, children)
+
+    const Badge = ({ kind = 'muted', children }) => h('span', { className: `mr-badge${kind === 'muted' ? '' : ` mr-badge--${kind}`}` }, children)
+
+    const Spinner = () => h('span', { className: 'mr-spin', 'aria-hidden': 'true' })
+
+    const Empty = ({ children }) => h('div', { className: 'mr-empty' }, children)
+
+    const Stat = ({ value, label }) => h('div', { className: 'mr-stat' },
+      h('b', null, value),
+      h('span', null, label))
+
+    /* --- вкладки -------------------------------------------------------- */
+
+    const GeneralTab = ({ settings, setSetting, stats, t }) => h('div', null,
+      h('header', { className: 'mr-header' }, h('h1', null, t('general', 'title')), h('p', null, t('general', 'lead'))),
+      h(Card, null,
+        h(Row, { name: t('general', 'master'), hint: t('general', 'masterHint') },
+          h(Switch, { checked: settings.enabled !== false, label: t('general', 'master'), onChange: (value) => setSetting('enabled', value) })),
+        h(Row, { name: t('general', 'locale'), hint: t('general', 'localeHint') },
+          h(Switch, { checked: settings.autoLocale !== false, label: t('general', 'locale'), onChange: (value) => setSetting('autoLocale', value) })),
+        h(Row, { name: t('general', 'animations'), hint: t('general', 'animationsHint') },
+          h(Switch, { checked: settings.animations !== false, label: t('general', 'animations'), onChange: (value) => setSetting('animations', value) }))),
+      h(Card, { title: t('general', 'status') },
+        h(Row, { name: t('general', 'version') }, h(Badge, { kind: 'accent' }, stats?.version ?? '—')),
+        h(Row, { name: t('general', 'dictionary') }, h('span', { className: 'mr-note' }, `${fmtNumber(stats?.bundled ?? 0)} ${fmtNumber(stats?.learned ?? 0) ? `+ ${fmtNumber(stats.learned)}` : ''}`)),
+        h(Row, { name: t('general', 'cacheFile') }, h('span', { className: 'mr-code' }, stats?.settingsFile ? 'market-ru-cache.json' : '—')),
+        h(Row, { name: t('general', 'integration'), last: true }, h('span', { className: 'mr-note' }, t('general', 'integrationValue')))))
+
+    const TranslateTab = ({ settings, setSetting, meta, t }) => {
+      const engines = meta?.engines ?? {}
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('translate', 'title')), h('p', null, t('translate', 'lead'))),
+        h(Card, null,
+          h(Row, { name: t('translate', 'descriptions'), hint: t('translate', 'descriptionsHint') },
+            h(Switch, { checked: settings.descriptions !== false, onChange: (value) => setSetting('descriptions', value), label: t('translate', 'descriptions') })),
+          h(Row, { name: t('translate', 'categories'), hint: t('translate', 'categoriesHint') },
+            h(Switch, { checked: settings.categories !== false, onChange: (value) => setSetting('categories', value), label: t('translate', 'categories') })),
+          h(Row, { name: t('translate', 'capabilities'), hint: t('translate', 'capabilitiesHint') },
+            h(Switch, { checked: settings.capabilities !== false, onChange: (value) => setSetting('capabilities', value), label: t('translate', 'capabilities') })),
+          h(Row, { name: t('translate', 'names'), hint: t('translate', 'namesHint') },
+            h(Switch, { checked: Boolean(settings.names), onChange: (value) => setSetting('names', value), label: t('translate', 'names') })),
+          h(Row, { name: t('translate', 'autoTranslate'), hint: t('translate', 'autoTranslateHint') },
+            h(Switch, { checked: settings.autoTranslate !== false, onChange: (value) => setSetting('autoTranslate', value), label: t('translate', 'autoTranslate') })),
+          h(Row, { name: t('translate', 'polish'), hint: t('translate', 'polishHint') },
+            h(Switch, { checked: settings.polish !== false, onChange: (value) => setSetting('polish', value), label: t('translate', 'polish') }))),
+        h(Card, { title: t('translate', 'engine'), sub: t('translate', 'engineHint') },
+          h('div', { className: 'mr-field' },
+            h('select', {
+              className: 'mr-select',
+              value: settings.engine ?? 'google',
+              onChange: (event) => setSetting('engine', event.target.value),
+            }, Object.entries(engines).map(([id, label]) => h('option', { value: id, key: id }, label))))))
+    }
+
+    const useProviderForm = (providers, meta) => {
+      const [drafts, setDrafts] = React.useState({})
+      const [busy, setBusy] = React.useState({})
+      const [results, setResults] = React.useState({})
+      const setField = (id, key, value) => setDrafts((current) => ({ ...current, [id]: { ...(current[id] ?? {}), [key]: value } }))
+      const current = (id, key) => (drafts[id]?.[key] ?? providers?.[id]?.[key] ?? '')
+      const test = async (id) => {
+        setBusy((value) => ({ ...value, [id]: true }))
+        const { ok, body } = await postJson(API.engineTest, { id }).catch(() => ({ ok: false, body: null }))
+        setBusy((value) => ({ ...value, [id]: false }))
+        setResults((value) => ({ ...value, [id]: ok && body ? body : { ok: false, error: 'no response' } }))
+      }
+      const save = async (id) => {
+        const draft = drafts[id]
+        if (!draft) return
+        const patch = { providers: { ...(providers ?? {}), [id]: { ...(providers?.[id] ?? {}), ...draft } } }
+        const { ok } = await postJson(API.settings, patch).catch(() => ({ ok: false }))
+        setResults((value) => ({ ...value, [id]: { saved: ok } }))
+      }
+      return { drafts, setField, current, test, save, busy, results, meta }
+    }
+
+    const ProvidersTab = ({ settings, meta, setSetting, t }) => {
+      const ids = meta?.engines ? Object.keys(meta.engines) : []
+      const form = useProviderForm(settings.providers, meta)
+      const [adding, setAdding] = React.useState('')
+      const chain = Array.isArray(settings.fallbacks) ? settings.fallbacks : []
+      const move = (index, delta) => {
+        const next = [...chain]
+        const target = index + delta
+        if (target < 0 || target >= next.length) return
+        const [item] = next.splice(index, 1)
+        next.splice(target, 0, item)
+        setSetting('fallbacks', next)
+      }
+      const remove = (id) => setSetting('fallbacks', chain.filter((item) => item !== id))
+      const add = (id) => {
+        if (!id || chain.includes(id) || id === settings.engine) return
+        setSetting('fallbacks', [...chain, id].slice(0, 6))
+        setAdding('')
+      }
+      const available = ids.filter((id) => id !== settings.engine && !chain.includes(id))
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('providers', 'title')), h('p', null, t('providers', 'lead'))),
+        h(Card, { title: t('translate', 'engine'), sub: t('translate', 'engineHint') },
+          h('select', {
+            className: 'mr-select',
+            value: settings.engine ?? 'google',
+            onChange: (event) => setSetting('engine', event.target.value),
+          }, ids.map((id) => h('option', { value: id, key: id }, meta.engines[id])))),
+        h(Card, { title: t('providers', 'chain'), sub: t('providers', 'chainHint') },
+          chain.length
+            ? h('div', { className: 'mr-chain' }, chain.map((id, index) => h('div', { className: 'mr-chain-item', key: id },
+              h('span', { className: 'mr-chain-index' }, String(index + 1)),
+              h('span', { className: 'mr-chain-name' }, meta?.engines?.[id] ?? id),
+              h('span', { className: 'mr-chain-actions' },
+                h(Button, { small: true, kind: 'ghost', onClick: () => move(index, -1), disabled: index === 0 }, '↑'),
+                h(Button, { small: true, kind: 'ghost', onClick: () => move(index, 1), disabled: index === chain.length - 1 }, '↓'),
+                h(Button, { small: true, kind: 'ghost', onClick: () => remove(id) }, '✕')))))
+            : h(Empty, null, t('providers', 'chainHint')),
+          available.length
+            ? h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px' } },
+              h('select', { className: 'mr-select', value: adding, onChange: (event) => setAdding(event.target.value), style: { maxWidth: '280px' } },
+                h('option', { value: '' }, t('providers', 'addFallback')),
+                available.map((id) => h('option', { value: id, key: id }, meta.engines[id]))),
+              h(Button, { onClick: () => add(adding), disabled: !adding }, '+'))
+            : null),
+        h(Card, { title: meta?.providers?.[settings.engine]?.label ?? t('translate', 'engine'), sub: meta?.providers?.[settings.engine]?.note ?? '' },
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '8px' } },
+            h(Badge, { kind: meta?.ready?.[settings.engine] ? 'ok' : 'warn' }, meta?.ready?.[settings.engine] ? t('providers', 'ready') : t('providers', 'notReady')))),
+        h('div', { className: 'mr-note', style: { margin: '4px 0 18px' } }, t('providers', 'keyWarning')),
+        ids.map((id) => {
+          const provider = meta?.providers?.[id]
+          if (!provider) return null
+          const fields = Array.isArray(provider.fields) ? provider.fields : []
+          const result = form.results[id]
+          return h(Card, { key: id, title: provider.label, sub: provider.note },
+            h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px' } },
+              h(Badge, { kind: meta?.ready?.[id] ? 'ok' : 'warn' }, meta?.ready?.[id] ? t('providers', 'ready') : t('providers', 'notReady')),
+              provider.needsKey ? h(Badge, null, t('providers', 'needsKey')) : null,
+              result?.ok === true ? h(Badge, { kind: 'ok' }, `${t('providers', 'testOk')} · ${result.ms} ms`) : null,
+              result?.ok === false ? h(Badge, { kind: 'bad' }, t('providers', 'testFail')) : null,
+              result?.saved === true ? h(Badge, { kind: 'ok' }, t('providers', 'saved')) : null),
+            fields.map((field) => h(Field, { key: `${id}-${field.key}`, label: field.label, hint: field.placeholder },
+              h(TextInput, {
+                type: field.type === 'password' ? 'password' : 'text',
+                value: form.current(id, field.key),
+                placeholder: field.placeholder ?? '',
+                autoComplete: 'off',
+                onChange: (value) => form.setField(id, field.key, value),
+              }))),
+            h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px' } },
+              h(Button, { kind: 'primary', onClick: () => form.save(id), disabled: !form.drafts[id] }, t('providers', 'save') ?? 'Save'),
+              h(Button, { onClick: () => form.test(id), disabled: Boolean(form.busy[id]) }, form.busy[id] ? t('providers', 'testing') : t('providers', 'test'))))
+        }))
+    }
+
+    const SearchTab = ({ settings, setSetting, t }) => {
+      const [query, setQuery] = React.useState('')
+      const [results, setResults] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const [categories, setCategories] = React.useState([])
+      const [chosen, setChosen] = React.useState([])
+      const [meta, setMeta] = React.useState({ groups: 0, categories: 0 })
+      React.useEffect(() => {
+        let alive = true
+        loadSynonyms().then((data) => {
+          if (!alive) return
+          setMeta({ groups: (data.groups ?? []).length, categories: (data.categories ?? []).length })
+          setCategories(data.categories ?? [])
+        }).catch(() => {})
+        return () => {
+          alive = false
+        }
+      }, [])
+      React.useEffect(() => {
+        const value = query.trim()
+        if (value.length < 2) {
+          setResults(null)
+          return undefined
+        }
+        setBusy(true)
+        const timer = setTimeout(() => {
+          searchPlugins(value, chosen, 'relevance')
+            .then((items) => setResults(items))
+            .catch(() => setResults([]))
+            .finally(() => setBusy(false))
+        }, 220)
+        return () => clearTimeout(timer)
+      }, [query, chosen])
+      const toggleCategory = (id) => setChosen((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('search', 'title')), h('p', null, t('search', 'lead'))),
+        h(Card, null,
+          h(Row, { name: t('search', 'enabled'), hint: t('search', 'enabledHint') },
+            h(Switch, { checked: settings.searchRu !== false, onChange: (value) => setSetting('searchRu', value), label: t('search', 'enabled') })),
+          h(Row, { name: t('search', 'synonyms'), hint: t('search', 'synonymsHint') },
+            h(Switch, { checked: settings.searchSynonyms !== false, onChange: (value) => setSetting('searchSynonyms', value), label: t('search', 'synonyms') })),
+          h(Row, { name: t('search', 'highlight'), hint: t('search', 'highlightHint') },
+            h(Switch, { checked: settings.searchHighlight !== false, onChange: (value) => setSetting('searchHighlight', value), label: t('search', 'highlight') }))),
+        h(Card, { title: t('search', 'results'), sub: t('search', 'hint') },
+          h(TextInput, { value: query, placeholder: t('search', 'placeholder'), onChange: setQuery }),
+          h('div', { className: 'mr-chip-row' }, categories.map((category) => h('button', {
+            key: category.id,
+            type: 'button',
+            className: 'mr-chip',
+            'aria-pressed': chosen.includes(category.id) ? 'true' : 'false',
+            onClick: () => toggleCategory(category.id),
+          }, `${category.emoji ?? ''} ${category.label ?? category.id}`.trim()))),
+          h('div', { className: 'mr-grid', style: { marginTop: '14px' } },
+            h(Stat, { value: fmtNumber(meta.groups), label: t('search', 'synonymsCount') }),
+            h(Stat, { value: fmtNumber(meta.categories), label: t('search', 'categoriesCount') })),
+          busy ? h('div', { style: { padding: '14px 0' } }, h(Spinner)) : null,
+          results === null ? null : results.length === 0
+            ? h(Empty, null, t('search', 'empty'))
+            : results.map(({ doc, matchedTerms }) => h('article', { className: 'mr-result', key: doc.rawName },
+              h('div', { className: 'mr-result-head' },
+                h('span', { className: 'mr-result-name' }, highlightText(doc.rawName, matchedTerms)),
+                h('span', { className: 'mr-result-owner' }, doc.owner ? `@${doc.owner}` : '')),
+              h('div', { className: 'mr-result-desc' }, highlightText(doc.ruDesc, matchedTerms)),
+              h('div', { className: 'mr-result-meta' },
+                h('span', null, `★ ${fmtNumber(doc.stars)}`),
+                h('span', null, `↓ ${fmtNumber(doc.downloads)}`),
+                doc.version ? h('span', null, `v${doc.version}`) : null,
+                doc.cats.length ? h('span', null, doc.cats.map((category) => category.label ?? category.id).join(', ')) : null)))))
+    }
+
+    const SecurityTab = ({ settings, meta, setSetting, t }) => h('div', null,
+      h('header', { className: 'mr-header' }, h('h1', null, t('security', 'title')), h('p', null, t('security', 'lead'))),
+      h(Card, null,
+        h(Row, { name: t('security', 'enabled'), hint: t('security', 'enabledHint') },
+          h(Switch, { checked: settings.security !== false, onChange: (value) => setSetting('security', value), label: t('security', 'enabled') })),
+        h(Row, { name: t('security', 'badges'), hint: t('security', 'badgesHint'), last: true },
+          h(Switch, { checked: settings.securityBadges !== false, onChange: (value) => setSetting('securityBadges', value), label: t('security', 'badges') }))),
+      h(Card, { title: t('security', 'legend') },
+        h(Row, { name: '🟢 low' }, h('span', { className: 'mr-note' }, meta?.levels?.low?.hint ?? '')),
+        h(Row, { name: '🟡 attention' }, h('span', { className: 'mr-note' }, meta?.levels?.attention?.hint ?? '')),
+        h(Row, { name: '🔴 dangerous' }, h('span', { className: 'mr-note' }, meta?.levels?.dangerous?.hint ?? '')),
+        h(Row, { name: '⚪ unknown' }, h('span', { className: 'mr-note' }, meta?.levels?.unknown?.hint ?? ''))),
+      h('div', { className: 'mr-note' }, t('security', 'limit')))
+
+    const CacheTab = ({ stats, t }) => {
+      const [busy, setBusy] = React.useState(false)
+      const clear = async () => {
+        setBusy(true)
+        await clearCache()
+        setBusy(false)
+      }
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('cache', 'title')), h('p', null, t('cache', 'lead'))),
+        h(Card, null,
+          h('div', { className: 'mr-grid' },
+            h(Stat, { value: fmtNumber(stats?.learned ?? 0), label: t('cache', 'entries') }),
+            h(Stat, { value: fmtNumber(stats?.bundled ?? 0), label: t('cache', 'bundled') }),
+            h(Stat, { value: fmtBytes(stats?.cacheBytes ?? 0), label: t('cache', 'size') }))),
+        h(Card, { title: t('cache', 'clear'), sub: t('cache', 'clearHint') },
+          h(Button, { kind: 'danger', onClick: clear, disabled: busy }, busy ? t('providers', 'testing') : t('cache', 'clear'))),
+        h(Card, { title: t('cache', 'storage') },
+          h(Row, { name: t('cache', 'settingsFile') }, h('span', { className: 'mr-code' }, stats?.settingsFile ?? '—')),
+          h(Row, { name: t('cache', 'cacheFile') }, h('span', { className: 'mr-code' }, 'market-ru-cache.json')),
+          h(Row, { name: t('cache', 'profileDir'), last: true }, h('span', { className: 'mr-code' }, stats?.profileDir ?? '—'))))
+    }
+
+    const StatsTab = ({ stats, t }) => {
+      const [busy, setBusy] = React.useState(false)
+      const reset = async () => {
+        setBusy(true)
+        await clearCache()
+        setBusy(false)
+      }
+      const byProvider = stats?.byProvider ?? {}
+      const entries = Object.entries(byProvider)
+      const total = entries.reduce((sum, [, value]) => sum + (Number(value) || 0), 0)
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('stats', 'title')), h('p', null, t('stats', 'lead'))),
+        h(Card, null,
+          h('div', { className: 'mr-grid' },
+            h(Stat, { value: fmtNumber(stats?.requests ?? 0), label: t('stats', 'requests') }),
+            h(Stat, { value: fmtNumber(stats?.hits ?? 0), label: t('stats', 'hits') }),
+            h(Stat, { value: fmtNumber(stats?.failures ?? 0), label: t('stats', 'failures') }))),
+        h(Card, { title: t('stats', 'byProvider') },
+          entries.length
+            ? entries.sort((a, b) => b[1] - a[1]).map(([id, value]) => h(Row, { key: id, name: stats?.engines?.[id] ?? id },
+              h('span', { className: 'mr-note' }, `${fmtNumber(value)} · ${total ? Math.round((value / total) * 100) : 0}%`)))
+            : h(Empty, null, t('stats', 'empty'))),
+        h(Card, { title: t('stats', 'lastError') },
+          h('div', { className: 'mr-code' }, stats?.lastError ? String(stats.lastError) : '—')),
+        h(Card, { title: t('stats', 'reset'), sub: t('stats', 'resetHint') },
+          h(Button, { kind: 'danger', onClick: reset, disabled: busy }, t('stats', 'reset'))))
+    }
+
+    const AboutTab = ({ stats, t }) => {
+      const [check, setCheck] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const [releases, setReleases] = React.useState(null)
+      React.useEffect(() => {
+        request(API.releases).then(({ ok, body }) => {
+          if (ok && body) setReleases(body.releases ?? [])
+        }).catch(() => setReleases([]))
+      }, [])
+      const runCheck = async () => {
+        setBusy(true)
+        const { ok, body } = await request(API.update).catch(() => ({ ok: false }))
+        setBusy(false)
+        setCheck(ok && body ? body : { error: true })
+      }
+      return h('div', null,
+        h('header', { className: 'mr-header' }, h('h1', null, t('about', 'title')), h('p', null, t('about', 'lead'))),
+        h(Card, null,
+          h(Row, { name: t('about', 'version') }, h(Badge, { kind: 'accent' }, stats?.version ?? '—')),
+          h(Row, { name: t('about', 'author') }, h('span', { className: 'mr-note' }, t('about', 'authorValue'))),
+          h(Row, { name: t('about', 'license') }, h('span', { className: 'mr-note' }, 'MIT')),
+          h(Row, { name: t('about', 'repo'), last: true },
+            h('a', { className: 'mr-btn mr-btn--sm', href: 'https://github.com/Sonnet360/dsh-market-ru', target: '_blank', rel: 'noreferrer noopener' }, 'GitHub'))),
+        h(Card, { title: t('about', 'check') },
+          h(Button, { kind: 'primary', onClick: runCheck, disabled: busy }, busy ? t('about', 'checking') : t('about', 'check')),
+          check ? h('div', { className: 'mr-note', style: { marginTop: '10px' } },
+            check.error ? t('failed') : check.updateAvailable
+              ? `${t('about', 'updateAvailable')} ${check.latest?.tag ?? ''}`
+              : t('about', 'upToDate')) : null),
+        h(Card, { title: t('about', 'releases') },
+          releases === null ? h(Spinner) : releases.length === 0 ? h(Empty, null, t('about', 'noReleases'))
+            : releases.slice(0, 6).map((release) => h('div', { key: release.version, style: { padding: '10px 0', borderTop: '1px solid var(--mr-line-soft)' } },
+              h('div', { style: { display: 'flex', gap: '10px', alignItems: 'baseline' } },
+                h('b', null, `v${release.version}`),
+                h('span', { className: 'mr-note' }, release.date ?? '')),
+              (release.sections ?? []).map((section) => h('div', { key: section.kind, style: { marginTop: '6px' } },
+                h('div', { className: 'mr-note' }, `${section.emoji ?? ''} ${section.label ?? section.kind}`),
+                h('ul', { style: { margin: '4px 0 0', paddingLeft: '20px', fontSize: '13px' } },
+                  (section.items ?? []).map((item, index) => h('li', { key: index }, item)))))))))
+    }
+
+    /* --- подсветка без innerHTML --------------------------------------- */
+
+    const highlightText = (text, terms) => {
+      const value = String(text ?? '')
+      if (!state.settings.searchHighlight || !Array.isArray(terms) || !terms.length) return value
+      const sorted = [...new Set(terms)].filter((term) => term && term.length > 1).sort((a, b) => b.length - a.length).slice(0, 12)
+      if (!sorted.length) return value
+      const parts = []
+      let rest = value
+      let guard = 0
+      while (rest && guard < 200) {
+        guard += 1
+        const lower = rest.toLowerCase()
+        let bestIndex = -1
+        let bestTerm = ''
+        for (const term of sorted) {
+          const index = lower.indexOf(term.toLowerCase())
+          if (index >= 0 && (bestIndex === -1 || index < bestIndex || (index === bestIndex && term.length > bestTerm.length))) {
+            bestIndex = index
+            bestTerm = term
+          }
+        }
+        if (bestIndex < 0) {
+          parts.push(rest)
+          break
+        }
+        if (bestIndex > 0) parts.push(rest.slice(0, bestIndex))
+        parts.push(h('mark', { className: 'mr-mark', key: `m${guard}` }, rest.slice(bestIndex, bestIndex + bestTerm.length)))
+        rest = rest.slice(bestIndex + bestTerm.length)
+      }
+      return parts
+    }
+
+    /* --- корневой компонент --------------------------------------------- */
+
+    const MarketRuSection = ({ close }) => {
+      const [tab, setTab] = React.useState('general')
+      const [settings, setSettings] = React.useState({ ...state.settings })
+      const [meta, setMeta] = React.useState(state.meta)
+      const [stats, setStats] = React.useState(null)
+      const [loading, setLoading] = React.useState(true)
+      const [error, setError] = React.useState('')
+      const mountedRef = React.useRef(true)
+
+      const refreshStats = React.useCallback(async () => {
+        const { ok, body } = await request(API.stats).catch(() => ({ ok: false, body: null }))
+        if (ok && body && mountedRef.current) setStats(body)
+      }, [])
+
+      React.useEffect(() => {
+        let alive = true
+        ;(async () => {
+          try {
+            await loadHostData()
+            const [statsResponse] = await Promise.all([request(API.stats).catch(() => ({ ok: false, body: null }))])
+            if (!alive) return
+            setSettings({ ...state.settings })
+            setMeta(state.meta)
+            if (statsResponse.ok && statsResponse.body) setStats(statsResponse.body)
+          } catch (cause) {
+            if (alive) setError(String(cause?.message ?? cause))
+          } finally {
+            if (alive) setLoading(false)
+          }
+        })()
+        return () => {
+          alive = false
+        }
+      }, [])
+
+      React.useEffect(() => () => {
+        mountedRef.current = false
+      }, [])
+
+      const setSetting = React.useCallback(async (key, value) => {
+        setSettings((current) => ({ ...current, [key]: value }))
+        const ok = await saveSettings({ [key]: value })
+        if (!ok) {
+          toast(T().saveError, true)
+          setSettings({ ...state.settings })
+          return
+        }
+        setMeta(state.meta)
+        refreshStats()
+      }, [refreshStats])
+
+      const t = (group, key) => {
+        const dict = T()
+        if (group && dict[group] && typeof dict[group][key] === 'string') return dict[group][key]
+        if (typeof dict[key] === 'string') return dict[key]
+        return key
+      }
+
+      const navItems = [
+        { id: 'general', icon: ICONS.general },
+        { id: 'translate', icon: ICONS.translate },
+        { id: 'providers', icon: ICONS.providers },
+        { id: 'search', icon: ICONS.search },
+        { id: 'security', icon: ICONS.security },
+        { id: 'cache', icon: ICONS.cache },
+        { id: 'stats', icon: ICONS.stats },
+        { id: 'about', icon: ICONS.about },
+      ]
+
+      if (!React) {
+        return h('div', { className: 'mr-empty' }, 'React is not available in this DSH build')
+      }
+
+      return h('div', { className: `mr-page${settings.animations === false ? ' mr-noanim' : ''}` },
+        h('nav', { className: 'mr-nav', 'aria-label': t('nav') },
+          h('div', { className: 'mr-nav-title' }, t('nav')),
+          navItems.map((item) => h('button', {
+            key: item.id,
+            type: 'button',
+            className: 'mr-nav-item',
+            'aria-current': tab === item.id ? 'true' : undefined,
+            onClick: () => setTab(item.id),
+          }, h(Icon, { path: item.icon }), h('span', null, t('sections', item.id))))),
+        h('main', { className: 'mr-main' },
+          loading
+            ? h('div', { className: 'mr-content' }, h(Spinner), h('span', { style: { marginLeft: '10px' } }, t('loading')))
+            : error
+              ? h('div', { className: 'mr-content' },
+                h(Empty, null, t('failed')),
+                h('div', { className: 'mr-code', style: { marginTop: '10px' } }, error),
+                h(Button, { onClick: () => window.location.reload() }, t('retry')))
+              : h('div', { className: 'mr-content' },
+                tab === 'general' ? h(GeneralTab, { settings, setSetting, stats, t }) : null,
+                tab === 'translate' ? h(TranslateTab, { settings, setSetting, meta, t }) : null,
+                tab === 'providers' ? h(ProvidersTab, { settings, meta, setSetting, t }) : null,
+                tab === 'search' ? h(SearchTab, { settings, setSetting, t }) : null,
+                tab === 'security' ? h(SecurityTab, { settings, meta, setSetting, t }) : null,
+                tab === 'cache' ? h(CacheTab, { stats, t }) : null,
+                tab === 'stats' ? h(StatsTab, { stats, t }) : null,
+                tab === 'about' ? h(AboutTab, { stats, t }) : null)))
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Регистрация в штатных слотах настроек DSH                          */
+    /* ------------------------------------------------------------------ */
+
+    const NS = 'settings.market-ru'
+
+    const flattenLang = (lang) => {
+      const source = LANGS[lang] ?? LANGS.ru
+      const out = {}
+      const walk = (node, prefix) => {
+        for (const [key, value] of Object.entries(node ?? {})) {
+          if (value && typeof value === 'object') walk(value, `${prefix}${key}.`)
+          else out[`${prefix}${key}`] = String(value)
+        }
+      }
+      walk(source, '')
+      return out
+    }
+
+    const dictionary = { ru: flattenLang('ru'), en: flattenLang('en') }
+
+    const slotDisposers = []
+
+    const dispatchDispose = (disposer) => {
+      if (typeof disposer === 'function') slotDisposers.push(disposer)
+      else if (disposer && typeof disposer.dispose === 'function') slotDisposers.push(() => disposer.dispose())
+    }
+
+    const resolveSlots = (ctx) => {
+      if (!ctx) return null
+      if (ctx.slots && typeof ctx.slots.register === 'function') return ctx.slots
+      try {
+        if (typeof ctx.get === 'function') return ctx.get('slots') ?? null
+      } catch {
+        /* сервис ещё не поднят */
       }
       return null
     }
 
-    // Строка навигации целиком: у кнопки «Плагины» это div.panelEntry, внутри
-    // которого лежит сама кнопка. Клонировать надо строку, а не кнопку —
-    // иначе «Русификация» встаёт вторым столбиком в той же строке.
-    const navRowOf = (anchor) => {
-      // marketButton() может вернуть уже саму строку (div/li), если кнопку внутри
-      // найти не удалось — тогда клонировать нужно именно её.
-      if (anchor.matches('[class*="panelEntry"], [class*="panelRow"], [class*="row"], [class*="item"], [class*="entry"]')) return anchor
-      const parent = anchor.parentElement
-      if (parent) {
-        // Строка обычно оборачивает кнопку: div.panelEntry > button.panelRow.
-        // Важно смотреть на РОДИТЕЛЯ, а не на сам anchor: у кнопки тоже есть
-        // класс panelRow, и closest() вернул бы её саму.
-        if (parent.matches('[class*="panelEntry"], [class*="panelRow"]')) return parent
-        const known = parent.closest('[class*="panelEntry"], [class*="panelRow"]')
-        if (known) return known
-      }
-      let node = parent ?? anchor
-      for (let depth = 0; depth < 4 && node?.parentElement; depth += 1) {
-        const container = node.parentElement
-        const interactive = container.querySelectorAll('button, a[href], a[role="button"]')
-        if (interactive.length === 1 && container.children.length <= 3) return container
-        node = container
-      }
-      return parent ?? anchor
-    }
-
-    const openSettings = (tab = 'translate') => {
+    const resolveLocale = (ctx) => {
+      if (!ctx) return null
+      if (ctx.locale && typeof ctx.locale.register === 'function') return ctx.locale
       try {
-        viewSettings(tab)
+        if (typeof ctx.get === 'function') return ctx.get('locale') ?? null
+      } catch {
+        /* сервис ещё не поднят */
+      }
+      return null
+    }
+
+    const applyAutoLocale = (force = false) => {
+      try {
+        if (!state.settings.autoLocale && !force) return
+        const locale = resolveLocale(ctxRef.ctx)
+        if (!locale) return
+        let already = false
+        try {
+          const raw = window.localStorage.getItem(AUTO_LOCALE_KEY)
+          already = raw === '1'
+        } catch {
+          already = false
+        }
+        if (already && !force) return
+        const current = typeof locale.getLocale === 'function' ? locale.getLocale() : null
+        const language = String(current ?? navigator.language ?? '').toLowerCase()
+        if (!language.startsWith('ru') && typeof locale.setLocale === 'function') {
+          locale.setLocale('ru')
+        }
+        try {
+          window.localStorage.setItem(AUTO_LOCALE_KEY, '1')
+        } catch {
+          /* приватный режим */
+        }
       } catch (error) {
-        console.error('[market-ru] settings', error)
-        toast(`Настройки не открылись: ${error?.message ?? error}`, true)
+        console.warn('[market-ru] locale service unavailable:', error?.message ?? error)
       }
     }
 
-    // Отдельная строка «Настройки» в боковой панели — рядом с «Русификацией»,
-    // как обычный пункт навигации (Новая сессия / Плагины / Plugin Market / …).
-    const mountSettingsEntry = () => {
-      if (document.querySelector('[data-market-ru-settings]')) return true
-      const ruRow = document.querySelector('[data-market-ru]')
-      if (!ruRow?.parentElement) return false
-      const clone = ruRow.cloneNode(true)
-      clone.setAttribute('data-market-ru-settings', '1')
-      clone.removeAttribute('aria-current')
-      const button = (clone.matches('button, a[role="button"]') ? clone : clone.querySelector('button, a[href], a[role="button"]')) ?? clone
-      button.removeAttribute('href')
-      button.setAttribute('role', 'button')
-      button.setAttribute('type', 'button')
-      button.setAttribute('tabindex', '0')
-      button.setAttribute('title', 'Настройки русификации и поиска')
-      button.setAttribute('aria-label', 'Настройки русификации и поиска')
-      const svg = button.querySelector('svg')
-      const icon = gearIcon(18)
-      if (svg) svg.replaceWith(icon)
-      else button.prepend(icon)
-      const titleSpan = button.querySelector('[class*="panelTitle"], [class*="panelLabel"], [class*="panelText"]')
-      const textSpans = [...button.querySelectorAll('span')]
-        .filter((span) => span.textContent.trim().length > 0 && !span.closest('[class*="Glyph"], [class*="Icon"]'))
-      const label = titleSpan ?? textSpans[textSpans.length - 1] ?? null
-      if (label) label.textContent = 'Настройки русификации'
-      const activate = (event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        openSettings('translate')
-      }
-      button.addEventListener('click', activate)
-      button.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') activate(event)
-      })
-      ruRow.after(clone)
-      return true
-    }
-
-    const mountEntry = () => {
-      if (document.querySelector('[data-market-ru]')) return true
-      const anchor = marketButton()
-      if (!anchor) return false
-      const row = navRowOf(anchor)
-      const clone = row.cloneNode(true)
-      clone.setAttribute('data-market-ru', '1')
-      clone.removeAttribute('aria-current')
-      // Внутри клона чистим всё, что могло остаться от навигации: активные
-      // состояния, id, обработчики (клон их не переносит, но атрибуты — да).
-      clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'))
-      clone.querySelectorAll('[aria-current]').forEach((node) => node.removeAttribute('aria-current'))
-      const button = (clone.matches('button, a[role="button"]') ? clone : clone.querySelector('button, a[href], a[role="button"]')) ?? clone
-      button.removeAttribute('href')
-      button.setAttribute('role', 'button')
-      button.setAttribute('type', 'button')
-      button.setAttribute('tabindex', '0')
-      button.setAttribute('title', 'Русификация и поиск плагинов')
-      button.setAttribute('aria-label', 'Русификация и поиск плагинов')
-      const svg = button.querySelector('svg')
-      const icon = svgIcon(18)
-      if (svg) svg.replaceWith(icon)
-      else button.prepend(icon)
-      // Подпись берём у текстового узла строки (panelTitle), а не у глифа:
-      // глиф может быть как SVG, так и текстом, и трогать его нельзя.
-      const titleSpan = button.querySelector('[class*="panelTitle"], [class*="panelLabel"], [class*="panelText"]')
-      const textSpans = [...button.querySelectorAll('span')]
-        .filter((span) => span.textContent.trim().length > 0 && !span.closest('[class*="Glyph"], [class*="Icon"]'))
-      const label = titleSpan ?? textSpans[textSpans.length - 1] ?? null
-      if (label) label.textContent = 'Русификация'
-      const activate = (event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        openSettings('translate')
-      }
-      button.addEventListener('click', activate)
-      button.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') activate(event)
-      })
-      row.after(clone)
-      mountSettingsEntry()
-      return true
-    }
-
-    // Плавающая кнопка в левом нижнем углу была запасным вариантом, когда
-    // строку навигации найти не удавалось. В маркете навигация есть всегда,
-    // поэтому кнопка только мешала — убираем её и заодно чистим то, что
-    // осталось от версий 1.x/2.0.x в уже открытом окне.
-    const clearStaleFallback = () => {
-      document.querySelectorAll('.mr-fab-stack, .mr-fab').forEach((node) => node.remove())
-    }
-
-    // Гарантированная кнопка «Русификация» на случай, если строку в сайдбаре
-    // найти не удалось (другая разметка, другой сайдбар). Прячется, как только
-    // строка появилась.
-    const ensureFab = () => {
-      if (document.querySelector('[data-market-ru]')) return
-      let fab = document.querySelector('[data-market-ru-fab]')
-      if (!fab) {
-        fab = document.createElement('button')
-        fab.type = 'button'
-        fab.className = 'mr-fab'
-        fab.setAttribute('data-market-ru-fab', '1')
-        fab.setAttribute('title', 'Русификация и настройки')
-        fab.setAttribute('aria-label', 'Русификация и настройки')
-        fab.style.cssText = [
-          'position:fixed', 'left:14px', 'bottom:18px', 'z-index:2147483000',
-          'display:flex', 'align-items:center', 'gap:8px',
-          'padding:10px 14px', 'border-radius:12px',
-          'background:#3B372E', 'color:#F5F1EA', 'border:1px solid #D97757',
-          'font:600 13px/1 system-ui, -apple-system, Segoe UI, sans-serif',
-          'cursor:pointer', 'box-shadow:0 8px 24px rgba(0,0,0,.28)',
-        ].join(';')
-        fab.textContent = '⚙ Русификация'
-        fab.addEventListener('click', (event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          openSettings('translate')
-        })
-        ;(document.body ?? document.documentElement).appendChild(fab)
-      }
-    }
-
-    // Стили для встроенной панели внутри раздела «Настройки».
-    const INLINE_CSS = `
-      .mr-shell--inline{width:100%;max-width:100%;height:auto;max-height:none;border-radius:16px;box-shadow:none;border:1px solid #E4DCCB}
-      .mr-shell--inline .mr-body{align-items:flex-start}
-      .mr-shell--inline .mr-content{padding-bottom:12px}
-      .mr-shell--inline .mr-tabs{position:sticky;top:0;z-index:2;background:#FBF8F2}
-    `
-
-    // Регистрация панели в системном разделе «Настройки»: плагин перестаёт
-    // рисовать собственную строку в сайдбаре, а живёт штатной вкладкой.
-    const slotDisposers = []
     const bindSettingsSlot = () => {
       const ctx = ctxRef.ctx
-      if (!ctx || typeof ctx.get !== 'function') return false
-      const slots = ctx.get('slots')
-      if (!slots || typeof slots.inject !== 'function' || typeof slots.register !== 'function') return false
-      let React = null
-      try { React = nodeRequire ? nodeRequire('react') : null } catch { React = null }
-      if (!React || typeof React.createElement !== 'function' || typeof React.useState !== 'function') {
-        console.warn('[market-ru] React недоступен — вкладка настроек не зарегистрирована')
+      const slots = resolveSlots(ctx)
+      if (!slots || typeof slots.register !== 'function') {
+        console.warn('[market-ru] слоты недоступны — раздел настроек не зарегистрирован')
         return false
       }
-      const SettingsSection = () => {
-        const holder = React.useRef(null)
-        React.useEffect(() => {
-          const root = holder.current
-          if (!root) return undefined
-          let shadow = root.shadowRoot
-          try { shadow = shadow ?? root.attachShadow({ mode: 'open' }) } catch { shadow = null }
-          if (!shadow) return undefined
-          shadow.replaceChildren()
-          const style = document.createElement('style')
-          style.textContent = CSS + INLINE_CSS
-          const mount = document.createElement('div')
-          mount.style.cssText = 'width:100%;color:#3D3929'
-          shadow.append(style, mount)
-          try {
-            viewSettings('translate', { inline: true, host: mount })
-          } catch (error) {
-            console.error('[market-ru] не удалось построить панель настроек', error)
-          }
-          return () => { shadow.replaceChildren() }
-        }, [])
-        return React.createElement('div', { ref: holder, style: { width: '100%', opacity: 1 } })
-      }
-      const options = { name: 'settings.plugins.tab', id: 'market-ru', order: 60, label: 'Русификация' }
-      try {
-        const dispose = slots.inject('settings.plugins.tab', () => slots.register(options, SettingsSection))
-        if (typeof dispose === 'function') slotDisposers.push(dispose)
-        console.info('[market-ru] вкладка настроек зарегистрирована')
-        return true
-      } catch (error) {
-        console.warn('[market-ru] слот settings.plugins.tab недоступен:', error?.message ?? error)
-      }
-      try {
-        const dispose = slots.inject('settings.section', () => slots.register({ name: 'settings.section', id: 'market-ru', order: 60 }, SettingsSection))
-        if (typeof dispose === 'function') slotDisposers.push(dispose)
-        console.info('[market-ru] секция настроек зарегистрирована')
-        return true
-      } catch (error) {
-        console.warn('[market-ru] слот settings.section недоступен:', error?.message ?? error)
+      if (!React) {
+        console.warn('[market-ru] React недоступен — раздел настроек не зарегистрирован')
         return false
       }
+
+      const locale = resolveLocale(ctx)
+      try {
+        if (locale && typeof locale.register === 'function') {
+          const dispose = locale.register(NS, dictionary)
+          if (typeof dispose === 'function') slotDisposers.push(dispose)
+        }
+      } catch (error) {
+        console.warn('[market-ru] словарь локали не зарегистрирован:', error?.message ?? error)
+      }
+
+      const translate = (key) => {
+        try {
+          if (locale && typeof locale.bind === 'function') return locale.bind(NS)(key)
+        } catch {
+          /* падаем на локальный словарь */
+        }
+        return dictionary[activeLang]?.[key] ?? dictionary.ru[key] ?? key
+      }
+
+      const Section = (props) => h(MarketRuSection, props ?? {})
+      const NavIcon = () => h(Icon, { path: ICONS.general, size: 16 })
+
+      const sectionOptions = {
+        name: 'settings.section',
+        id: 'market-ru',
+        order: 40,
+        label: () => translate('nav'),
+        locale: NS,
+      }
+
+      const registerSection = (options) => {
+        const dispose = slots.inject('settings.section', () => slots.register(options, Section))
+        dispatchDispose(dispose)
+        return true
+      }
+
+      try {
+        registerSection(sectionOptions)
+      } catch (error) {
+        console.warn('[market-ru] не удалось зарегистрировать раздел настроек:', error?.message ?? error)
+        return false
+      }
+
+      try {
+        const dispose = slots.inject('settings.section.icon', () => slots.register({ name: 'settings.section.icon', id: 'market-ru' }, NavIcon))
+        dispatchDispose(dispose)
+      } catch (error) {
+        console.warn('[market-ru] иконка раздела не зарегистрирована:', error?.message ?? error)
+      }
+
+      console.info('[market-ru] раздел «Русификация» зарегистрирован в настройках DSH')
+      return true
     }
+
+    /* ------------------------------------------------------------------ */
+    /* Запуск                                                             */
+    /* ------------------------------------------------------------------ */
+
+    let disposed = false
+    let initialized = false
+    let removeFetch = () => {}
 
     const installStyle = () => {
       if (document.querySelector('style[data-market-ru-css]')) return
@@ -1733,60 +1775,45 @@ window.__ModuleLoader__.load({
       document.head.appendChild(style)
     }
 
-    /* ------------------------------------------------------------------ */
-    /* Запуск                                                            */
-    /* ------------------------------------------------------------------ */
-
-    let disposed = false
-    let initialized = false
-    let removeFetch = () => {}
-    let observer = null
-    let retryTimer = null
-
     const teardown = () => {
       disposed = true
-      observer?.disconnect()
-      observer = null
-      clearInterval(retryTimer)
-      retryTimer = null
       removeFetch()
       removeFetch = () => {}
-      document.querySelector('[data-market-ru]')?.remove()
-      document.querySelector('[data-market-ru-settings]')?.remove()
-      clearStaleFallback()
-      for (const dispose of slotDisposers.splice(0)) { try { dispose() } catch {} }
-      closeOverlay()
-      document.querySelectorAll('.mr-panel, .mr-toast').forEach((node) => node.remove())
+      for (const dispose of slotDisposers.splice(0)) {
+        try {
+          dispose()
+        } catch {
+          /* уже снят */
+        }
+      }
+      document.querySelectorAll('.mr-toast').forEach((node) => node.remove())
       document.querySelector('style[data-market-ru-css]')?.remove()
     }
 
     const init = async (ctx) => {
-      // Повторный apply (HMR) не должен ставить второй перехват и второй observer.
+      // Повторный apply (HMR) не должен ставить второй перехват и второй раздел.
       if (initialized || disposed) return
       initialized = true
       ctxRef.ctx = ctx ?? null
-      // Подписка на выгрузку ставится ДО первого await: если плагин выгрузят
+      // Подписка на выгрузку ставится до первого await: если плагин выгрузят
       // во время загрузки данных, всё равно всё уберём.
-      ctx?.on?.('dispose', teardown)
-      loadPrefs()
+      if (typeof ctx?.on === 'function') ctx.on('dispose', teardown)
       installStyle()
       removeFetch = installInterception()
-
       await loadHostData().catch(() => {})
       if (disposed) return
       applyAutoLocale(false)
       pump()
-
       bindSettingsSlot()
     }
 
     return {
-      inject: [],
+      name: 'dsh-market-ru',
+      inject: ['slots', 'locale'],
       apply(ctx) {
         init(ctx).catch((error) => {
           console.error('[market-ru]', error)
-          // Видимая диагностика: если клиент упал, пользователь увидит причину,
-          // а не пустой сайдбар без объяснений.
+          // Видимая диагностика: если клиент упал, пользователь видит причину.
           try {
             const box = document.createElement('div')
             box.setAttribute('data-market-ru-error', '1')
@@ -1798,7 +1825,9 @@ window.__ModuleLoader__.load({
             ].join(';')
             box.textContent = '[market-ru] ' + String(error?.stack ?? error).slice(0, 900)
             ;(document.body ?? document.documentElement).appendChild(box)
-          } catch {}
+          } catch {
+            /* даже диагностику не удалось показать */
+          }
         })
       },
     }
