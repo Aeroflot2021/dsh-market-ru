@@ -129,6 +129,26 @@ test('parseChangelog понимает разные форматы заголов
   assert.ok(releases[3].sections.some((section) => section.items.includes('ещё не выпущено')))
 })
 
+test('parseChangelog склеивает перенесённые строки пункта', () => {
+  const text = `
+## [3.1.0] — 2026-12-13
+### Исправлено
+- **Автор в LICENSE.** В строке копирайта теперь
+  \`Sonnet360\` вместо старого ника,
+  текст лицензии не менялся.
+- Короткий пункт
+`
+  const releases = parseChangelog(text)
+  assert.equal(releases.length, 1)
+  const items = releases[0].sections[0].items
+  assert.equal(items.length, 2)
+  assert.equal(
+    items[0],
+    'Автор в LICENSE. В строке копирайта теперь Sonnet360 вместо старого ника, текст лицензии не менялся.',
+  )
+  assert.equal(items[1], 'Короткий пункт')
+})
+
 test('parseChangelog маппит русские и нестандартные заголовки в known kinds', () => {
   const text = `
 ## [1.0.0] — 2026-01-01

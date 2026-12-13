@@ -355,6 +355,7 @@ export function apply(ctx) {
               learned: Object.keys(mine.descriptions).length,
               cacheBytes,
               cacheMtime,
+              cacheFile: CACHE_FILE,
               settingsFile: SETTINGS_FILE,
               profileDir: profileDir(),
               version: VERSION,

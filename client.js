@@ -152,6 +152,8 @@ window.__ModuleLoader__.load({
       font-family: var(--dsw-font-family, ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif);
       font-size: 14px;
       line-height: 1.5;
+      overflow-wrap: break-word;
+      container-type: inline-size;
     }
     .mr-page *, .mr-page *::before, .mr-page *::after { box-sizing: border-box; }
     .mr-page button, .mr-page input, .mr-page select, .mr-page textarea { font: inherit; color: inherit; }
@@ -210,20 +212,26 @@ window.__ModuleLoader__.load({
       margin-bottom: 12px;
     }
     .mr-card-title { font-weight: 620; font-size: 14px; }
-    .mr-card-sub { color: var(--mr-muted); font-size: 12.5px; margin-top: 3px; }
+    .mr-card-sub { color: var(--mr-muted); font-size: 12.5px; margin-top: 3px; overflow-wrap: anywhere; }
 
     .mr-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 16px;
+      gap: 4px 16px;
       padding: 13px 0;
       border-top: 1px solid var(--mr-line-soft);
     }
-    .mr-row:first-of-type { border-top: 0; padding-top: 2px; }
+    .mr-card > .mr-card-title + .mr-row,
+    .mr-card > .mr-card-sub + .mr-row,
+    .mr-card > .mr-row:first-child { border-top: 0; padding-top: 2px; }
     .mr-row:last-of-type { padding-bottom: 2px; }
-    .mr-row-main { flex: 1; min-width: 0; }
+    .mr-row--last { padding-bottom: 2px; }
+    .mr-row-main { flex: 1 1 180px; min-width: 0; }
+    .mr-row > span.mr-code, .mr-row > span.mr-note { flex: 0 1 auto; min-width: 0; }
+    .mr-row > span.mr-code { text-align: right; }
     .mr-row-name { font-weight: 550; }
-    .mr-row-hint { color: var(--mr-muted); font-size: 12.5px; margin-top: 2px; }
+    .mr-row-hint { color: var(--mr-muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
 
     .mr-switch {
       position: relative;
@@ -255,7 +263,8 @@ window.__ModuleLoader__.load({
 
     .mr-field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 4px; }
     .mr-field > label { font-size: 12.5px; font-weight: 600; color: var(--mr-ink-secondary); }
-    .mr-field .mr-hint { color: var(--mr-muted); font-size: 12px; }
+    .mr-field > span:first-child { font-size: 12.5px; font-weight: 600; color: var(--mr-ink-secondary); }
+    .mr-field .mr-hint { color: var(--mr-muted); font-size: 12px; overflow-wrap: anywhere; }
     .mr-input, .mr-select {
       width: 100%;
       padding: 9px 11px;
@@ -265,6 +274,7 @@ window.__ModuleLoader__.load({
       color: var(--mr-ink);
       transition: border-color .14s ease, box-shadow .14s ease;
     }
+    .mr-select { text-overflow: ellipsis; }
     .mr-input:focus, .mr-select:focus {
       outline: none;
       border-color: var(--mr-accent);
@@ -283,6 +293,7 @@ window.__ModuleLoader__.load({
       background: var(--mr-surface);
       color: var(--mr-ink);
       font-weight: 550;
+      text-decoration: none;
       cursor: pointer;
       transition: background .14s ease, border-color .14s ease, opacity .14s ease;
     }
@@ -315,12 +326,14 @@ window.__ModuleLoader__.load({
 
     .mr-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .mr-chip {
+      max-width: 100%;
       padding: 4px 10px;
       border: 1px solid var(--mr-line);
       border-radius: 999px;
       background: transparent;
       color: var(--mr-muted);
       font-size: 12px;
+      overflow-wrap: anywhere;
       cursor: pointer;
     }
     .mr-chip[aria-pressed="true"] {
@@ -343,7 +356,8 @@ window.__ModuleLoader__.load({
 
     .mr-empty { padding: 26px 16px; text-align: center; color: var(--mr-muted); font-size: 13px; }
     .mr-sep { height: 1px; background: var(--mr-line-soft); margin: 16px 0; }
-    .mr-note { color: var(--mr-muted); font-size: 12.5px; }
+    .mr-note { color: var(--mr-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+    .mr-scroll { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
     .mr-code {
       font-family: var(--dsw-font-family-mono, ui-monospace, "SFMono-Regular", Consolas, monospace);
       font-size: 12px;
@@ -356,7 +370,8 @@ window.__ModuleLoader__.load({
 
     .mr-chain { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
     .mr-chain-item {
-      display: flex;
+      display: grid;
+      grid-template-columns: 22px minmax(0, 1fr) auto;
       align-items: center;
       gap: 10px;
       padding: 8px 10px;
@@ -376,8 +391,8 @@ window.__ModuleLoader__.load({
       font-size: 11.5px;
       font-weight: 600;
     }
-    .mr-chain-name { flex: 1; min-width: 0; }
-    .mr-chain-actions { display: flex; gap: 4px; }
+    .mr-chain-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mr-chain-actions { display: flex; flex: none; gap: 4px; }
 
     .mr-result {
       padding: 11px 12px;
@@ -387,10 +402,10 @@ window.__ModuleLoader__.load({
       background: var(--mr-surface);
     }
     .mr-result-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-    .mr-result-name { font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .mr-result-owner { color: var(--mr-muted); font-size: 12px; flex: none; }
-    .mr-result-desc { color: var(--mr-ink-secondary); font-size: 12.8px; margin-top: 5px; }
-    .mr-result-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--mr-muted); font-size: 11.8px; margin-top: 7px; }
+    .mr-result-name { flex: 1 1 auto; min-width: 0; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mr-result-owner { color: var(--mr-muted); font-size: 12px; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mr-result-desc { color: var(--mr-ink-secondary); font-size: 12.8px; margin-top: 5px; overflow-wrap: anywhere; }
+    .mr-result-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--mr-muted); font-size: 11.8px; margin-top: 7px; overflow-wrap: anywhere; }
     .mr-mark { background: color-mix(in srgb, var(--mr-accent) 22%, transparent); border-radius: 4px; padding: 0 2px; }
 
     .mr-spin {
@@ -408,7 +423,12 @@ window.__ModuleLoader__.load({
       bottom: 26px;
       transform: translateX(-50%);
       z-index: 2147483000;
-      max-width: 80vw;
+      display: block;
+      height: auto;
+      min-height: 0;
+      container-type: normal;
+      max-width: min(80vw, 420px);
+      pointer-events: none;
       padding: 10px 16px;
       border-radius: 10px;
       background: var(--mr-ink, #2e2a24);
@@ -422,6 +442,10 @@ window.__ModuleLoader__.load({
     @keyframes mr-rot { to { transform: rotate(360deg); } }
     @keyframes mr-rise { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
     @media (max-width: 900px) {
+      .mr-nav { width: 168px; }
+      .mr-content { padding: 20px 18px 56px; }
+    }
+    @container (max-width: 740px) {
       .mr-nav { width: 168px; }
       .mr-content { padding: 20px 18px 56px; }
     }
@@ -1210,7 +1234,7 @@ window.__ModuleLoader__.load({
       h(Card, { title: t('general', 'status') },
         h(Row, { name: t('general', 'version') }, h(Badge, { kind: 'accent' }, stats?.version ?? '—')),
         h(Row, { name: t('general', 'dictionary') }, h('span', { className: 'mr-note' }, `${fmtNumber(stats?.bundled ?? 0)} ${fmtNumber(stats?.learned ?? 0) ? `+ ${fmtNumber(stats.learned)}` : ''}`)),
-        h(Row, { name: t('general', 'cacheFile') }, h('span', { className: 'mr-code' }, stats?.settingsFile ? 'market-ru-cache.json' : '—')),
+        h(Row, { name: t('general', 'cacheFile') }, h('span', { className: 'mr-code' }, stats?.cacheFile ?? '—')),
         h(Row, { name: t('general', 'integration'), last: true }, h('span', { className: 'mr-note' }, t('general', 'integrationValue')))))
 
     const TranslateTab = ({ settings, setSetting, meta, t }) => {
@@ -1326,7 +1350,7 @@ window.__ModuleLoader__.load({
           const fields = Array.isArray(provider.fields) ? provider.fields : []
           const result = form.results[id]
           return h(Card, { key: id, title: provider.label, sub: provider.note },
-            h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px' } },
+            h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '8px' } },
               h(Badge, { kind: meta?.ready?.[id] ? 'ok' : 'warn' }, meta?.ready?.[id] ? t('providers', 'ready') : t('providers', 'notReady')),
               provider.needsKey ? h(Badge, null, t('providers', 'needsKey')) : null,
               result?.ok === true ? h(Badge, { kind: 'ok' }, `${t('providers', 'testOk')} · ${result.ms} ms`) : null,
@@ -1340,7 +1364,7 @@ window.__ModuleLoader__.load({
                 autoComplete: 'off',
                 onChange: (value) => form.setField(id, field.key, value),
               }))),
-            h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px' } },
+            h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' } },
               h(Button, { kind: 'primary', onClick: () => form.save(id), disabled: !form.drafts[id] }, t('providers', 'save') ?? 'Save'),
               h(Button, { onClick: () => form.test(id), disabled: Boolean(form.busy[id]) }, form.busy[id] ? t('providers', 'testing') : t('providers', 'test'))))
         }))
@@ -1480,9 +1504,9 @@ window.__ModuleLoader__.load({
             report.hint ? h('div', { className: 'mr-note', style: { marginTop: '6px' } }, report.hint) : null,
             findings.length === 0
               ? h('div', { className: 'mr-note', style: { marginTop: '10px' } }, t('security', 'noFindings'))
-              : h('div', { style: { marginTop: '10px' } }, findings.map((item, index) => h('div', {
+              : h('div', { className: 'mr-scroll', style: { marginTop: '10px' } }, findings.map((item, index) => h('div', {
                 key: `${item.code ?? 'finding'}-${index}`,
-                style: { padding: '10px 0', borderTop: index ? '1px solid var(--mr-border)' : 'none' },
+                style: { padding: '10px 0', borderTop: index ? '1px solid var(--mr-line-soft)' : 'none' },
               },
                 h('div', { style: { fontWeight: 600, fontSize: '13px' } }, `${item.severity === 'dangerous' ? '🔴' : item.severity === 'attention' ? '🟡' : '🟢'} ${item.title ?? item.code ?? ''}`),
                 item.details ? h('div', { className: 'mr-note' }, item.details) : null,
@@ -1525,7 +1549,7 @@ window.__ModuleLoader__.load({
           h(Button, { kind: 'danger', onClick: clear, disabled: busy }, busy ? t('providers', 'testing') : t('cache', 'clear'))),
         h(Card, { title: t('cache', 'storage') },
           h(Row, { name: t('cache', 'settingsFile') }, h('span', { className: 'mr-code' }, stats?.settingsFile ?? '—')),
-          h(Row, { name: t('cache', 'cacheFile') }, h('span', { className: 'mr-code' }, 'market-ru-cache.json')),
+          h(Row, { name: t('cache', 'cacheFile') }, h('span', { className: 'mr-code' }, stats?.cacheFile ?? '—')),
           h(Row, { name: t('cache', 'profileDir'), last: true }, h('span', { className: 'mr-code' }, stats?.profileDir ?? '—'))))
     }
 
@@ -1559,7 +1583,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'mr-note' }, `${fmtNumber(value)} · ${total ? Math.round((value / total) * 100) : 0}%`)))
             : h(Empty, null, t('stats', 'empty'))),
         h(Card, { title: t('stats', 'lastError') },
-          h('div', { className: 'mr-code' }, stats?.lastError ? String(stats.lastError) : '—')),
+          h('div', { className: 'mr-code', style: { maxHeight: '220px', overflow: 'auto' } }, stats?.lastError ? String(stats.lastError) : '—')),
         h(Card, { title: t('stats', 'reset'), sub: t('stats', 'resetHint') },
           h(Button, { kind: 'danger', onClick: reset, disabled: busy }, t('stats', 'reset'))))
     }
@@ -1595,14 +1619,14 @@ window.__ModuleLoader__.load({
               : t('about', 'upToDate')) : null),
         h(Card, { title: t('about', 'releases') },
           releases === null ? h(Spinner) : releases.length === 0 ? h(Empty, null, t('about', 'noReleases'))
-            : releases.slice(0, 6).map((release) => h('div', { key: release.version, style: { padding: '10px 0', borderTop: '1px solid var(--mr-line-soft)' } },
+            : h('div', { className: 'mr-scroll' }, releases.slice(0, 6).map((release) => h('div', { key: release.version, style: { padding: '10px 0', borderTop: '1px solid var(--mr-line-soft)' } },
               h('div', { style: { display: 'flex', gap: '10px', alignItems: 'baseline' } },
                 h('b', null, `v${release.version}`),
                 h('span', { className: 'mr-note' }, release.date ?? '')),
               (release.sections ?? []).map((section) => h('div', { key: section.kind, style: { marginTop: '6px' } },
                 h('div', { className: 'mr-note' }, `${section.emoji ?? ''} ${section.label ?? section.kind}`),
                 h('ul', { style: { margin: '4px 0 0', paddingLeft: '20px', fontSize: '13px' } },
-                  (section.items ?? []).map((item, index) => h('li', { key: index }, item)))))))))
+                  (section.items ?? []).map((item, index) => h('li', { key: index }, item))))))))))
     }
 
     /* --- подсветка без innerHTML --------------------------------------- */

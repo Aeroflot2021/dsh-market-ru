@@ -29,6 +29,12 @@ body:
     attributes:
       label: Версия dshmarket
       placeholder: "1.87.1"
+  - type: input
+    id: market-ru
+    attributes:
+      label: Версия dsh-market-ru
+      description: Видна в подразделе «О программе» или в выводе `dsh plugin list`.
+      placeholder: "3.1.0"
   - type: dropdown
     id: lang
     attributes:

@@ -6,8 +6,7 @@
 
 ## Сообщить об уязвимости
 
-Не открывайте публичный issue. Напишите на `security@aeroflot.dev`
-или в приватный Security Advisory репозитория:
+Не открывайте публичный issue. Откройте приватный Security Advisory репозитория:
 <https://github.com/Sonnet360/dsh-market-ru/security/advisories/new>
 
 В сообщении укажите версию плагина, DSH, шаги воспроизведения и предполагаемое влияние.
