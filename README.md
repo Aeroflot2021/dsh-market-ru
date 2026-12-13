@@ -7,6 +7,7 @@
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/Sonnet360/dsh-market-ru?style=flat-square&color=6A9B7B"></a>
   <a href="https://github.com/Sonnet360/dsh-market-ru/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/Sonnet360/dsh-market-ru?style=flat-square&color=C9A227"></a>
   <a href="https://github.com/Sonnet360/dsh-market-ru/issues"><img alt="issues" src="https://img.shields.io/github/issues/Sonnet360/dsh-market-ru?style=flat-square&color=B5534B"></a>
+  <a href="https://sonnet360.github.io/market-ru/"><img alt="сайт" src="https://img.shields.io/badge/сайт-плагина-6A9B7B?style=flat-square"></a>
   <img alt="dsh" src="https://img.shields.io/badge/DSH-plugin-3D3929?style=flat-square">
   <img alt="market" src="https://img.shields.io/badge/dshmarket-%E2%89%A5%201.87-3D3929?style=flat-square">
   <img alt="dictionary" src="https://img.shields.io/badge/%D1%81%D0%BB%D0%BE%D0%B2%D0%B0%D1%80%D1%8C-15%20000%20%D1%84%D1%80%D0%B0%D0%B7-D97757?style=flat-square">
